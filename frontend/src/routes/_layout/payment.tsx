@@ -9,28 +9,28 @@ import AddItem from "@/components/Items/AddItem"
 import { columns } from "@/components/Items/columns"
 import PendingItems from "@/components/Pending/PendingItems"
 
-function getItemsQueryOptions() {
+function getPaymentQueryOptions() {
   return {
     queryFn: () => ItemsService.readItems({ skip: 0, limit: 100 }),
-    queryKey: ["items"],
+    queryKey: ["payment"],
   }
 }
 
-export const Route = createFileRoute("/_layout/items")({
-  component: Items,
+export const Route = createFileRoute("/_layout/payment")({
+  component: Payment,
   head: () => ({
     meta: [
       {
-        title: "Items - FastAPI Template",
+        title: "Payment - FastAPI Template",
       },
     ],
   }),
 })
 
-function ItemsTableContent() {
-  const { data: items } = useSuspenseQuery(getItemsQueryOptions())
+function PaymentTableContent() {
+  const { data: payments } = useSuspenseQuery(getPaymentQueryOptions())
 
-  if (items.data.length === 0) {
+  if (payments.data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-12">
         <div className="rounded-full bg-muted p-4 mb-4">
@@ -46,18 +46,18 @@ function ItemsTableContent() {
     )
   }
 
-  return <DataTable columns={columns} data={items.data} />
+  return <DataTable columns={columns} data={payments.data} />
 }
 
-function ItemsTable() {
+function PaymentTable() {
   return (
     <Suspense fallback={<PendingItems />}>
-      <ItemsTableContent />
+      <PaymentTableContent />
     </Suspense>
   )
 }
 
-function Items() {
+function Payment() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -69,7 +69,7 @@ function Items() {
         </div>
         <AddItem />
       </div>
-      <ItemsTable />
+      <PaymentTable />
     </div>
   )
 }
