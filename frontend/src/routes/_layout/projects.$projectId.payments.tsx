@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_layout/projects/$projectId/payments")({
   head: () => ({
     meta: [
       {
-        title: "Project Payments - FastAPI Template",
+        title: "Project Payments - Real State",
       },
     ],
   }),
