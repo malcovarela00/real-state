@@ -2,7 +2,10 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { Check, Copy } from "lucide-react"
 
 import type { ProjectPaymentPublic } from "@/client"
-import { getPaymentCategoryLabel } from "@/components/Projects/constants"
+import {
+  getPaymentCategoryLabel,
+  getPaymentCategoryVariant,
+} from "@/components/Projects/constants"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard"
@@ -81,7 +84,7 @@ export const getColumns = (
     accessorKey: "category",
     header: "Categoria",
     cell: ({ row }) => (
-      <Badge variant="secondary">
+      <Badge variant={getPaymentCategoryVariant(row.original.category)}>
         {getPaymentCategoryLabel(row.original.category)}
       </Badge>
     ),

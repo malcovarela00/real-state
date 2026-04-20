@@ -74,8 +74,13 @@ function Login() {
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-6"
         >
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Login to your account</h1>
+          <div className="flex flex-col gap-2 text-center">
+            <h1 className="text-3xl font-bold tracking-tight">
+              Bienvenido de vuelta
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Ingresa a tu cuenta para continuar.
+            </p>
           </div>
 
           <div className="grid gap-4">
@@ -124,7 +129,12 @@ function Login() {
               )}
             />
 
-            <LoadingButton type="submit" loading={loginMutation.isPending}>
+            <LoadingButton
+              type="submit"
+              size="lg"
+              className="w-full"
+              loading={loginMutation.isPending}
+            >
               Log In
             </LoadingButton>
           </div>

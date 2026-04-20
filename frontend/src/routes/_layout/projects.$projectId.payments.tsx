@@ -5,6 +5,8 @@ import { Suspense } from "react"
 
 import { ProjectsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { EmptyState } from "@/components/Common/EmptyState"
+import { PageHeader } from "@/components/Common/PageHeader"
 import PendingItems from "@/components/Pending/PendingItems"
 import AddProjectPayment from "@/components/ProjectPayments/AddProjectPayment"
 import { getColumns } from "@/components/ProjectPayments/columns"
@@ -47,17 +49,12 @@ function ProjectPaymentsTableContent({ projectId }: { projectId: string }) {
 
   if (payments.data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-12">
-        <div className="rounded-full bg-muted p-4 mb-4">
-          <HandCoins className="h-8 w-8 text-muted-foreground" />
-        </div>
-        <h3 className="text-lg font-semibold">
-          Aun no hay pagos para este proyecto
-        </h3>
-        <p className="text-muted-foreground">
-          Registra comisiones, viaticos, materiales y otros gastos.
-        </p>
-      </div>
+      <EmptyState
+        icon={HandCoins}
+        title="Aun no hay pagos para este proyecto"
+        description="Registra comisiones, viaticos, materiales y otros gastos."
+        action={<AddProjectPayment projectId={projectId} />}
+      />
     )
   }
 
@@ -78,25 +75,22 @@ function ProjectPayments() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="space-y-2">
-          <Button variant="ghost" size="sm" asChild className="px-2">
-            <RouterLink to="/projects">
-              <ArrowLeft className="mr-2 size-4" />
-              Volver a proyectos
-            </RouterLink>
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              Pagos del proyecto
-            </h1>
-            <p className="text-muted-foreground">
-              {project.name} - gestiona todos los gastos asociados.
-            </p>
-          </div>
-        </div>
-        <AddProjectPayment projectId={projectId} />
+      <div>
+        <Button variant="ghost" size="sm" asChild className="-ml-2 px-2">
+          <RouterLink to="/projects">
+            <ArrowLeft className="mr-2 size-4" />
+            Volver a proyectos
+          </RouterLink>
+        </Button>
       </div>
+
+      <PageHeader
+        icon={HandCoins}
+        eyebrow={project.name}
+        title="Pagos del proyecto"
+        description="Gestiona todos los gastos asociados a este proyecto."
+        actions={<AddProjectPayment projectId={projectId} />}
+      />
 
       <ProjectPaymentsTable projectId={projectId} />
     </div>

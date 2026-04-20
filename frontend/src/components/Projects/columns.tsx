@@ -6,7 +6,10 @@ import type { ProjectPublic } from "@/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard"
-import { getProjectStatusLabel } from "./constants"
+import {
+  getProjectStatusLabel,
+  getProjectStatusVariant,
+} from "./constants"
 import { ProjectActionsMenu } from "./ProjectActionsMenu"
 
 const currencyFormatter = new Intl.NumberFormat("es-AR", {
@@ -61,7 +64,7 @@ export const columns: ColumnDef<ProjectPublic>[] = [
     accessorKey: "status",
     header: "Estado",
     cell: ({ row }) => (
-      <Badge variant="secondary">
+      <Badge variant={getProjectStatusVariant(row.original.status)}>
         {getProjectStatusLabel(row.original.status)}
       </Badge>
     ),

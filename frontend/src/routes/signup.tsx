@@ -86,8 +86,13 @@ function SignUp() {
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-6"
         >
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Create an account</h1>
+          <div className="flex flex-col gap-2 text-center">
+            <h1 className="text-3xl font-bold tracking-tight">
+              Crea tu cuenta
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Empieza a gestionar tus inversiones en minutos.
+            </p>
           </div>
 
           <div className="grid gap-4">
@@ -167,6 +172,7 @@ function SignUp() {
 
             <LoadingButton
               type="submit"
+              size="lg"
               className="w-full"
               loading={signUpMutation.isPending}
             >

@@ -1,4 +1,10 @@
-import { Briefcase, FolderKanban, Home, Users } from "lucide-react"
+import {
+  Briefcase,
+  FolderKanban,
+  Home,
+  ShieldCheck,
+  Users,
+} from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -7,33 +13,45 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarSeparator,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
 import { type Item, Main } from "./Main"
 import { User } from "./User"
 
-const baseItems: Item[] = [
+const workspaceItems: Item[] = [
   { icon: Home, title: "Dashboard", path: "/" },
   { icon: Briefcase, title: "Payment", path: "/payment" },
   { icon: FolderKanban, title: "Projects", path: "/projects" },
 ]
 
+const adminItems: Item[] = [
+  { icon: Users, title: "Admin", path: "/admin" },
+]
+
 export function AppSidebar() {
   const { user: currentUser } = useAuth()
 
-  const items = currentUser?.is_superuser
-    ? [...baseItems, { icon: Users, title: "Admin", path: "/admin" }]
-    : baseItems
-
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="px-4 py-6 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:items-center">
+    <Sidebar collapsible="icon" className="border-r">
+      <SidebarHeader className="gap-0 px-4 py-5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:items-center">
         <Logo variant="responsive" />
       </SidebarHeader>
-      <SidebarContent>
-        <Main items={items} />
+
+      <SidebarSeparator />
+
+      <SidebarContent className="gap-0">
+        <Main label="Workspace" items={workspaceItems} />
+        {currentUser?.is_superuser && (
+          <Main
+            label="Administration"
+            icon={ShieldCheck}
+            items={adminItems}
+          />
+        )}
       </SidebarContent>
-      <SidebarFooter>
+
+      <SidebarFooter className="gap-2 p-2">
         <SidebarAppearance />
         <User user={currentUser} />
       </SidebarFooter>
