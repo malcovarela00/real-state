@@ -8,6 +8,12 @@
 docker compose watch
 ```
 
+* Alternatively, use Make:
+
+```bash
+make up
+```
+
 * Now you can open your browser and interact with these URLs:
 
 Frontend, built with Docker, with routes handled based on the path: <http://localhost:5173>
