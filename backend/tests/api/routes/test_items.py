@@ -18,6 +18,7 @@ def test_create_item(
         "category": "materials",
         "project_id": str(project.id),
         "notes": "Compra de griferia",
+        "user_id": str(project.owner_id),
     }
     response = client.post(
         f"{settings.API_V1_STR}/items/",
@@ -29,6 +30,7 @@ def test_create_item(
     assert content["concept"] == data["concept"]
     assert content["amount"] == data["amount"]
     assert content["project_id"] == data["project_id"]
+    assert content["user_id"] == data["user_id"]
     assert "id" in content
 
 
@@ -46,6 +48,7 @@ def test_read_item(
     assert content["amount"] == item.amount
     assert content["id"] == str(item.id)
     assert content["project_id"] == str(item.project_id)
+    assert content["user_id"] == str(item.user_id)
 
 
 def test_read_item_not_found(

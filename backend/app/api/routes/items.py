@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.payment_user import validate_payment_user_id
 from app.models import (
     Item,
     ItemCreate,
@@ -89,6 +90,9 @@ def create_item(
         raise HTTPException(status_code=404, detail="Project not found")
     if not current_user.is_superuser and project.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not enough permissions")
+    validate_payment_user_id(
+        session=session, current_user=current_user, user_id=item_in.user_id
+    )
     item = Item.model_validate(item_in)
     session.add(item)
     session.commit()
@@ -109,6 +113,12 @@ def update_item(
     """
     item = _get_item_for_user_or_404(session=session, current_user=current_user, item_id=id)
     update_dict = item_in.model_dump(exclude_unset=True)
+    if "user_id" in update_dict and update_dict["user_id"] is not None:
+        validate_payment_user_id(
+            session=session,
+            current_user=current_user,
+            user_id=update_dict["user_id"],
+        )
     if "project_id" in update_dict:
         target_project = session.get(Project, update_dict["project_id"])
         if not target_project:

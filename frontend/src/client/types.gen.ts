@@ -20,6 +20,7 @@ export type ItemCreate = {
     payment_date?: string;
     notes?: (string | null);
     project_id: string;
+    user_id: string;
 };
 
 export type ItemPublic = {
@@ -29,6 +30,7 @@ export type ItemPublic = {
     payment_date?: string;
     notes?: (string | null);
     project_id: string;
+    user_id: string;
     id: string;
     created_at?: (string | null);
 };
@@ -45,6 +47,7 @@ export type ItemUpdate = {
     payment_date?: (string | null);
     notes?: (string | null);
     project_id?: (string | null);
+    user_id?: (string | null);
 };
 
 export type Message = {
@@ -100,6 +103,7 @@ export type ProjectPaymentCreate = {
     category?: PaymentCategory;
     payment_date?: string;
     notes?: (string | null);
+    user_id: string;
 };
 
 export type ProjectPaymentPublic = {
@@ -108,9 +112,11 @@ export type ProjectPaymentPublic = {
     category?: PaymentCategory;
     payment_date?: string;
     notes?: (string | null);
+    user_id: string;
     id: string;
     project_id: string;
     created_at?: (string | null);
+    user_email?: (string | null);
 };
 
 export type ProjectPaymentsPublic = {
@@ -124,6 +130,7 @@ export type ProjectPaymentUpdate = {
     category?: (PaymentCategory | null);
     payment_date?: (string | null);
     notes?: (string | null);
+    user_id?: (string | null);
 };
 
 export type ProjectPublic = {

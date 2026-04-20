@@ -31,6 +31,7 @@ def create_random_project_payment(db: Session, project: Project | None = None) -
         concept=random_lower_string(),
         amount=500,
         category=PaymentCategory.MATERIALS,
+        user_id=db_project.owner_id,
     )
     return crud.create_project_payment(
         session=db, payment_in=payment_in, project_id=db_project.id

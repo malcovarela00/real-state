@@ -58,6 +58,19 @@ export const getColumns = (
     cell: ({ row }) => <CopyId id={row.original.id} />,
   },
   {
+    accessorKey: "user_email",
+    header: "Usuario",
+    cell: ({ row }) => {
+      const id = row.original.user_id
+      const label = row.original.user_email ?? `${id.slice(0, 8)}…`
+      return (
+        <span className="text-sm" title={id}>
+          {label}
+        </span>
+      )
+    },
+  },
+  {
     accessorKey: "concept",
     header: "Concepto",
     cell: ({ row }) => (

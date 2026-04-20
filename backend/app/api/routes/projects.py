@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.payment_user import validate_payment_user_id
 from app.models import (
     Item,
     Message,
@@ -20,9 +21,18 @@ from app.models import (
     ProjectsPublic,
     ProjectStatus,
     ProjectUpdate,
+    User,
 )
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+def _project_payment_to_public(*, session: SessionDep, payment: Item) -> ProjectPaymentPublic:
+    payee = session.get(User, payment.user_id)
+    return ProjectPaymentPublic.model_validate(
+        payment,
+        update={"user_email": str(payee.email) if payee else None},
+    )
 
 
 def _get_project_for_user_or_404(
@@ -201,7 +211,9 @@ def read_project_payments(
         .limit(limit)
     )
     payments = session.exec(statement).all()
-    payments_public = [ProjectPaymentPublic.model_validate(payment) for payment in payments]
+    payments_public = [
+        _project_payment_to_public(session=session, payment=payment) for payment in payments
+    ]
     return ProjectPaymentsPublic(data=payments_public, count=count)
 
 
@@ -222,7 +234,7 @@ def read_project_payment(
     payment = session.exec(statement).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Project payment not found")
-    return payment
+    return _project_payment_to_public(session=session, payment=payment)
 
 
 @router.post("/{project_id}/payments", response_model=ProjectPaymentPublic)
@@ -236,11 +248,14 @@ def create_project_payment(
     _get_project_for_user_or_404(
         session=session, current_user=current_user, project_id=project_id
     )
+    validate_payment_user_id(
+        session=session, current_user=current_user, user_id=payment_in.user_id
+    )
     payment = Item.model_validate(payment_in, update={"project_id": project_id})
     session.add(payment)
     session.commit()
     session.refresh(payment)
-    return payment
+    return _project_payment_to_public(session=session, payment=payment)
 
 
 @router.put("/{project_id}/payments/{payment_id}", response_model=ProjectPaymentPublic)
@@ -263,11 +278,17 @@ def update_project_payment(
     if not payment:
         raise HTTPException(status_code=404, detail="Project payment not found")
     update_dict = payment_in.model_dump(exclude_unset=True)
+    if "user_id" in update_dict and update_dict["user_id"] is not None:
+        validate_payment_user_id(
+            session=session,
+            current_user=current_user,
+            user_id=update_dict["user_id"],
+        )
     payment.sqlmodel_update(update_dict)
     session.add(payment)
     session.commit()
     session.refresh(payment)
-    return payment
+    return _project_payment_to_public(session=session, payment=payment)
 
 
 @router.delete("/{project_id}/payments/{payment_id}")

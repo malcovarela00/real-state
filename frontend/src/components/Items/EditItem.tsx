@@ -1,14 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Pencil } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import {
   type ItemPublic,
-  type ItemUpdate,
   ItemsService,
+  type ItemUpdate,
   ProjectsService,
 } from "@/client"
 import { paymentCategoryOptions } from "@/components/Projects/constants"
@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import useCustomToast from "@/hooks/useCustomToast"
+import { usePaymentUserOptions } from "@/hooks/usePaymentUserOptions"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
@@ -62,6 +63,10 @@ const formSchema = z.object({
   payment_date: z.string().optional(),
   notes: z.string().optional(),
   project_id: z.string().uuid({ message: "Selecciona un proyecto valido" }),
+  user_id: z.union([
+    z.string().uuid({ message: "Usuario no válido" }),
+    z.literal(""),
+  ]),
 })
 
 type FormData = z.infer<typeof formSchema>
@@ -75,6 +80,11 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
   const [isOpen, setIsOpen] = useState(false)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
+  const {
+    options: userOptions,
+    defaultUserId,
+    isPending: userOptionsPending,
+  } = usePaymentUserOptions()
   const { data: projects } = useQuery({
     queryFn: () => ProjectsService.readProjects({ skip: 0, limit: 100 }),
     queryKey: ["projects"],
@@ -93,8 +103,25 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
         : "",
       notes: item.notes ?? "",
       project_id: item.project_id,
+      user_id: item.user_id,
     },
   })
+
+  useEffect(() => {
+    if (isOpen) {
+      form.reset({
+        concept: item.concept,
+        amount: String(item.amount),
+        category: item.category ?? "other",
+        payment_date: item.payment_date
+          ? new Date(item.payment_date).toISOString().slice(0, 16)
+          : "",
+        notes: item.notes ?? "",
+        project_id: item.project_id,
+        user_id: item.user_id,
+      })
+    }
+  }, [isOpen, item, form])
 
   const mutation = useMutation({
     mutationFn: (data: ItemUpdate) =>
@@ -111,6 +138,13 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
   })
 
   const onSubmit = (data: FormData) => {
+    const userId = data.user_id?.trim() || defaultUserId || item.user_id
+    if (!userId) {
+      showErrorToast(
+        "No se pudo determinar el usuario del pago. Vuelve a iniciar sesión.",
+      )
+      return
+    }
     mutation.mutate({
       concept: data.concept,
       amount: Number(data.amount),
@@ -120,6 +154,7 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
         : undefined,
       notes: data.notes || undefined,
       project_id: data.project_id,
+      user_id: userId,
     })
   }
 
@@ -201,6 +236,37 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
 
               <FormField
                 control={form.control}
+                name="user_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Usuario <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={userOptionsPending || userOptions.length === 0}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Usuario asociado al pago" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {userOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
                 name="project_id"
                 render={({ field }) => (
                   <FormItem>
@@ -261,7 +327,11 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
                   Cancel
                 </Button>
               </DialogClose>
-              <LoadingButton type="submit" loading={mutation.isPending}>
+              <LoadingButton
+                type="submit"
+                loading={mutation.isPending}
+                disabled={userOptionsPending || userOptions.length === 0}
+              >
                 Save
               </LoadingButton>
             </DialogFooter>

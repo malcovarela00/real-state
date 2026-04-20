@@ -3,8 +3,22 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from pydantic import EmailStr
+from sqlalchemy import Column as SAColumn
 from sqlalchemy import DateTime
+from sqlalchemy import Enum as SAEnum
 from sqlmodel import Field, Relationship, SQLModel
+
+
+def _sql_enum_str_column(enum_cls: type[Enum]) -> SAColumn:
+    """Persist str Enum values (e.g. 'travel'), not member names ('TRAVEL')."""
+    return SAColumn(
+        SAEnum(
+            enum_cls,
+            native_enum=False,
+            values_callable=lambda x: [e.value for e in x],
+        ),
+        nullable=False,
+    )
 
 
 def get_datetime_utc() -> datetime:
@@ -57,6 +71,9 @@ class User(UserBase, table=True):
     projects: list["Project"] = Relationship(
         back_populates="owner", cascade_delete=True
     )
+    attributed_payments: list["Item"] = Relationship(
+        back_populates="payee_user", cascade_delete=True
+    )
 
 
 # Properties to return via API, id is always required
@@ -93,7 +110,10 @@ class ProjectBase(SQLModel):
     purchase_price: float = Field(ge=0)
     expected_sale_price: float | None = Field(default=None, ge=0)
     actual_sale_price: float | None = Field(default=None, ge=0)
-    status: ProjectStatus = ProjectStatus.DRAFT
+    status: ProjectStatus = Field(
+        default=ProjectStatus.DRAFT,
+        sa_column=_sql_enum_str_column(ProjectStatus),
+    )
     notes: str | None = Field(default=None, max_length=1000)
 
 
@@ -135,13 +155,17 @@ class ProjectsPublic(SQLModel):
 class ItemBase(SQLModel):
     concept: str = Field(min_length=1, max_length=255)
     amount: float = Field(ge=0)
-    category: PaymentCategory = PaymentCategory.OTHER
+    category: PaymentCategory = Field(
+        default=PaymentCategory.OTHER,
+        sa_column=_sql_enum_str_column(PaymentCategory),
+    )
     payment_date: datetime = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     notes: str | None = Field(default=None, max_length=1000)
     project_id: uuid.UUID = Field(foreign_key="project.id", nullable=False, ondelete="CASCADE")
+    user_id: uuid.UUID = Field(foreign_key="user.id", nullable=False, ondelete="CASCADE")
 
 
 class ItemCreate(ItemBase):
@@ -158,6 +182,7 @@ class ItemUpdate(SQLModel):
     )
     notes: str | None = Field(default=None, max_length=1000)
     project_id: uuid.UUID | None = None
+    user_id: uuid.UUID | None = None
 
 
 class Item(ItemBase, table=True):
@@ -167,6 +192,7 @@ class Item(ItemBase, table=True):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     project: Project | None = Relationship(back_populates="payments")
+    payee_user: User | None = Relationship(back_populates="attributed_payments")
 
 
 class ItemPublic(ItemBase):
@@ -182,12 +208,16 @@ class ItemsPublic(SQLModel):
 class ProjectPaymentBase(SQLModel):
     concept: str = Field(min_length=1, max_length=255)
     amount: float = Field(ge=0)
-    category: PaymentCategory = PaymentCategory.OTHER
+    category: PaymentCategory = Field(
+        default=PaymentCategory.OTHER,
+        sa_column=_sql_enum_str_column(PaymentCategory),
+    )
     payment_date: datetime = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     notes: str | None = Field(default=None, max_length=1000)
+    user_id: uuid.UUID
 
 
 class ProjectPaymentCreate(ProjectPaymentBase):
@@ -203,12 +233,14 @@ class ProjectPaymentUpdate(SQLModel):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     notes: str | None = Field(default=None, max_length=1000)
+    user_id: uuid.UUID | None = None
 
 
 class ProjectPaymentPublic(ProjectPaymentBase):
     id: uuid.UUID
     project_id: uuid.UUID
     created_at: datetime | None = None
+    user_email: str | None = None
 
 
 class ProjectPaymentsPublic(SQLModel):

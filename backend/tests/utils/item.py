@@ -14,5 +14,6 @@ def create_random_item(db: Session) -> Item:
         category="materials",
         notes=random_lower_string(),
         project_id=project.id,
+        user_id=project.owner_id,
     )
     return crud.create_item(session=db, item_in=item_in)

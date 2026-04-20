@@ -91,6 +91,7 @@ def test_create_and_read_project_payment(
         "amount": 1000,
         "category": PaymentCategory.COMMISSION,
         "notes": "Pago inicial",
+        "user_id": str(project.owner_id),
     }
     create_response = client.post(
         f"{settings.API_V1_STR}/projects/{project.id}/payments",
@@ -101,6 +102,7 @@ def test_create_and_read_project_payment(
     created = create_response.json()
     assert created["project_id"] == str(project.id)
     assert created["category"] == PaymentCategory.COMMISSION
+    assert created["user_id"] == str(project.owner_id)
 
     read_response = client.get(
         f"{settings.API_V1_STR}/projects/{project.id}/payments/{created['id']}",

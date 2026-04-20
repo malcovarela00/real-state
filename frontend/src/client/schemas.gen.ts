@@ -109,10 +109,15 @@ export const ItemCreateSchema = {
             type: 'string',
             format: 'uuid',
             title: 'Project Id'
+        },
+        user_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'User Id'
         }
     },
     type: 'object',
-    required: ['concept', 'amount', 'project_id'],
+    required: ['concept', 'amount', 'project_id', 'user_id'],
     title: 'ItemCreate'
 } as const;
 
@@ -155,6 +160,11 @@ export const ItemPublicSchema = {
             format: 'uuid',
             title: 'Project Id'
         },
+        user_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'User Id'
+        },
         id: {
             type: 'string',
             format: 'uuid',
@@ -174,7 +184,7 @@ export const ItemPublicSchema = {
         }
     },
     type: 'object',
-    required: ['concept', 'amount', 'project_id', 'id'],
+    required: ['concept', 'amount', 'project_id', 'user_id', 'id'],
     title: 'ItemPublic'
 } as const;
 
@@ -250,6 +260,18 @@ export const ItemUpdateSchema = {
                 }
             ],
             title: 'Project Id'
+        },
+        user_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'User Id'
         }
     },
     type: 'object',
@@ -524,10 +546,15 @@ export const ProjectPaymentCreateSchema = {
                 }
             ],
             title: 'Notes'
+        },
+        user_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'User Id'
         }
     },
     type: 'object',
-    required: ['concept', 'amount'],
+    required: ['concept', 'amount', 'user_id'],
     title: 'ProjectPaymentCreate'
 } as const;
 
@@ -565,6 +592,11 @@ export const ProjectPaymentPublicSchema = {
             ],
             title: 'Notes'
         },
+        user_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'User Id'
+        },
         id: {
             type: 'string',
             format: 'uuid',
@@ -586,10 +618,21 @@ export const ProjectPaymentPublicSchema = {
                 }
             ],
             title: 'Created At'
+        },
+        user_email: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'User Email'
         }
     },
     type: 'object',
-    required: ['concept', 'amount', 'id', 'project_id'],
+    required: ['concept', 'amount', 'user_id', 'id', 'project_id'],
     title: 'ProjectPaymentPublic'
 } as const;
 
@@ -653,6 +696,18 @@ export const ProjectPaymentUpdateSchema = {
                 }
             ],
             title: 'Notes'
+        },
+        user_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'User Id'
         }
     },
     type: 'object',

@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import useCustomToast from "@/hooks/useCustomToast"
+import { usePaymentUserOptions } from "@/hooks/usePaymentUserOptions"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
@@ -57,6 +58,10 @@ const formSchema = z.object({
   payment_date: z.string().optional(),
   notes: z.string().optional(),
   project_id: z.string().uuid({ message: "Selecciona un proyecto valido" }),
+  user_id: z.union([
+    z.string().uuid({ message: "Usuario no válido" }),
+    z.literal(""),
+  ]),
 })
 
 type FormData = z.infer<typeof formSchema>
@@ -65,6 +70,11 @@ const AddItem = () => {
   const [isOpen, setIsOpen] = useState(false)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
+  const {
+    options: userOptions,
+    defaultUserId,
+    isPending: userOptionsPending,
+  } = usePaymentUserOptions()
   const { data: projects } = useQuery({
     queryFn: () => ProjectsService.readProjects({ skip: 0, limit: 100 }),
     queryKey: ["projects"],
@@ -81,15 +91,30 @@ const AddItem = () => {
       payment_date: "",
       notes: "",
       project_id: "",
+      user_id: "",
     },
   })
+
+  useEffect(() => {
+    if (isOpen && defaultUserId) {
+      form.setValue("user_id", defaultUserId)
+    }
+  }, [isOpen, defaultUserId, form])
 
   const mutation = useMutation({
     mutationFn: (data: ItemCreate) =>
       ItemsService.createItem({ requestBody: data }),
     onSuccess: () => {
       showSuccessToast("Item created successfully")
-      form.reset()
+      form.reset({
+        concept: "",
+        amount: "",
+        category: "other",
+        payment_date: "",
+        notes: "",
+        project_id: "",
+        user_id: defaultUserId || "",
+      })
       setIsOpen(false)
     },
     onError: handleError.bind(showErrorToast),
@@ -99,6 +124,13 @@ const AddItem = () => {
   })
 
   const onSubmit = (data: FormData) => {
+    const userId = data.user_id?.trim() || defaultUserId
+    if (!userId) {
+      showErrorToast(
+        "No se pudo determinar el usuario del pago. Vuelve a iniciar sesión.",
+      )
+      return
+    }
     mutation.mutate({
       concept: data.concept,
       amount: Number(data.amount),
@@ -108,6 +140,7 @@ const AddItem = () => {
         : undefined,
       notes: data.notes || null,
       project_id: data.project_id,
+      user_id: userId,
     })
   }
 
@@ -199,6 +232,37 @@ const AddItem = () => {
 
               <FormField
                 control={form.control}
+                name="user_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Usuario <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={userOptionsPending || userOptions.length === 0}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Usuario asociado al pago" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {userOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
                 name="project_id"
                 render={({ field }) => (
                   <FormItem>
@@ -266,7 +330,11 @@ const AddItem = () => {
               <LoadingButton
                 type="submit"
                 loading={mutation.isPending}
-                disabled={(projects?.data.length ?? 0) === 0}
+                disabled={
+                  (projects?.data.length ?? 0) === 0 ||
+                  userOptionsPending ||
+                  !defaultUserId
+                }
               >
                 Save
               </LoadingButton>
