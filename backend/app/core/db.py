@@ -4,7 +4,11 @@ from app import crud
 from app.core.config import settings
 from app.models import User, UserCreate
 
-engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
+is_sqlite = settings.SQLALCHEMY_DATABASE_URI.startswith("sqlite")
+engine = create_engine(
+    str(settings.SQLALCHEMY_DATABASE_URI),
+    connect_args={"check_same_thread": False} if is_sqlite else {},
+)
 
 
 # make sure all SQLModel models are imported (app.models) before initializing DB
