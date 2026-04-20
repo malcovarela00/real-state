@@ -73,59 +73,92 @@ export const HTTPValidationErrorSchema = {
 
 export const ItemCreateSchema = {
     properties: {
-        title: {
+        concept: {
             type: 'string',
             maxLength: 255,
             minLength: 1,
-            title: 'Title'
+            title: 'Concept'
         },
-        description: {
+        amount: {
+            type: 'number',
+            minimum: 0,
+            title: 'Amount'
+        },
+        category: {
+            '$ref': '#/components/schemas/PaymentCategory',
+            default: 'other'
+        },
+        payment_date: {
+            type: 'string',
+            format: 'date-time',
+            title: 'Payment Date'
+        },
+        notes: {
             anyOf: [
                 {
                     type: 'string',
-                    maxLength: 255
+                    maxLength: 1000
                 },
                 {
                     type: 'null'
                 }
             ],
-            title: 'Description'
+            title: 'Notes'
+        },
+        project_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Project Id'
         }
     },
     type: 'object',
-    required: ['title'],
+    required: ['concept', 'amount', 'project_id'],
     title: 'ItemCreate'
 } as const;
 
 export const ItemPublicSchema = {
     properties: {
-        title: {
+        concept: {
             type: 'string',
             maxLength: 255,
             minLength: 1,
-            title: 'Title'
+            title: 'Concept'
         },
-        description: {
+        amount: {
+            type: 'number',
+            minimum: 0,
+            title: 'Amount'
+        },
+        category: {
+            '$ref': '#/components/schemas/PaymentCategory',
+            default: 'other'
+        },
+        payment_date: {
+            type: 'string',
+            format: 'date-time',
+            title: 'Payment Date'
+        },
+        notes: {
             anyOf: [
                 {
                     type: 'string',
-                    maxLength: 255
+                    maxLength: 1000
                 },
                 {
                     type: 'null'
                 }
             ],
-            title: 'Description'
+            title: 'Notes'
+        },
+        project_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Project Id'
         },
         id: {
             type: 'string',
             format: 'uuid',
             title: 'Id'
-        },
-        owner_id: {
-            type: 'string',
-            format: 'uuid',
-            title: 'Owner Id'
         },
         created_at: {
             anyOf: [
@@ -141,13 +174,13 @@ export const ItemPublicSchema = {
         }
     },
     type: 'object',
-    required: ['title', 'id', 'owner_id'],
+    required: ['concept', 'amount', 'project_id', 'id'],
     title: 'ItemPublic'
 } as const;
 
 export const ItemUpdateSchema = {
     properties: {
-        title: {
+        concept: {
             anyOf: [
                 {
                     type: 'string',
@@ -158,19 +191,65 @@ export const ItemUpdateSchema = {
                     type: 'null'
                 }
             ],
-            title: 'Title'
+            title: 'Concept'
         },
-        description: {
+        amount: {
             anyOf: [
                 {
-                    type: 'string',
-                    maxLength: 255
+                    type: 'number',
+                    minimum: 0
                 },
                 {
                     type: 'null'
                 }
             ],
-            title: 'Description'
+            title: 'Amount'
+        },
+        category: {
+            anyOf: [
+                {
+                    '$ref': '#/components/schemas/PaymentCategory'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        },
+        payment_date: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'date-time'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Payment Date'
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        },
+        project_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Project Id'
         }
     },
     type: 'object',
@@ -226,6 +305,27 @@ export const NewPasswordSchema = {
     title: 'NewPassword'
 } as const;
 
+export const PaymentCategorySchema = {
+    type: 'string',
+    enum: ['commission', 'client_meeting', 'travel', 'renovation', 'materials', 'other'],
+    title: 'PaymentCategory'
+} as const;
+
+export const PaymentCategoryTotalSchema = {
+    properties: {
+        category: {
+            '$ref': '#/components/schemas/PaymentCategory'
+        },
+        total_amount: {
+            type: 'number',
+            title: 'Total Amount'
+        }
+    },
+    type: 'object',
+    required: ['category', 'total_amount'],
+    title: 'PaymentCategoryTotal'
+} as const;
+
 export const PrivateUserCreateSchema = {
     properties: {
         email: {
@@ -249,6 +349,541 @@ export const PrivateUserCreateSchema = {
     type: 'object',
     required: ['email', 'password', 'full_name'],
     title: 'PrivateUserCreate'
+} as const;
+
+export const ProjectCreateSchema = {
+    properties: {
+        name: {
+            type: 'string',
+            maxLength: 255,
+            minLength: 1,
+            title: 'Name'
+        },
+        address: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Address'
+        },
+        purchase_price: {
+            type: 'number',
+            minimum: 0,
+            title: 'Purchase Price'
+        },
+        expected_sale_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Expected Sale Price'
+        },
+        actual_sale_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Actual Sale Price'
+        },
+        status: {
+            '$ref': '#/components/schemas/ProjectStatus',
+            default: 'draft'
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        }
+    },
+    type: 'object',
+    required: ['name', 'purchase_price'],
+    title: 'ProjectCreate'
+} as const;
+
+export const ProjectFinancialSummarySchema = {
+    properties: {
+        project_count: {
+            type: 'integer',
+            title: 'Project Count'
+        },
+        sold_project_count: {
+            type: 'integer',
+            title: 'Sold Project Count'
+        },
+        total_purchase_price: {
+            type: 'number',
+            title: 'Total Purchase Price'
+        },
+        total_expected_sale_price: {
+            type: 'number',
+            title: 'Total Expected Sale Price'
+        },
+        total_actual_sale_price: {
+            type: 'number',
+            title: 'Total Actual Sale Price'
+        },
+        total_payments: {
+            type: 'number',
+            title: 'Total Payments'
+        },
+        estimated_profit: {
+            type: 'number',
+            title: 'Estimated Profit'
+        },
+        real_profit: {
+            type: 'number',
+            title: 'Real Profit'
+        },
+        estimated_roi_percent: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Estimated Roi Percent'
+        },
+        real_roi_percent: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Real Roi Percent'
+        },
+        payments_by_category: {
+            items: {
+                '$ref': '#/components/schemas/PaymentCategoryTotal'
+            },
+            type: 'array',
+            title: 'Payments By Category'
+        }
+    },
+    type: 'object',
+    required: ['project_count', 'sold_project_count', 'total_purchase_price', 'total_expected_sale_price', 'total_actual_sale_price', 'total_payments', 'estimated_profit', 'real_profit', 'payments_by_category'],
+    title: 'ProjectFinancialSummary'
+} as const;
+
+export const ProjectPaymentCreateSchema = {
+    properties: {
+        concept: {
+            type: 'string',
+            maxLength: 255,
+            minLength: 1,
+            title: 'Concept'
+        },
+        amount: {
+            type: 'number',
+            minimum: 0,
+            title: 'Amount'
+        },
+        category: {
+            '$ref': '#/components/schemas/PaymentCategory',
+            default: 'other'
+        },
+        payment_date: {
+            type: 'string',
+            format: 'date-time',
+            title: 'Payment Date'
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        }
+    },
+    type: 'object',
+    required: ['concept', 'amount'],
+    title: 'ProjectPaymentCreate'
+} as const;
+
+export const ProjectPaymentPublicSchema = {
+    properties: {
+        concept: {
+            type: 'string',
+            maxLength: 255,
+            minLength: 1,
+            title: 'Concept'
+        },
+        amount: {
+            type: 'number',
+            minimum: 0,
+            title: 'Amount'
+        },
+        category: {
+            '$ref': '#/components/schemas/PaymentCategory',
+            default: 'other'
+        },
+        payment_date: {
+            type: 'string',
+            format: 'date-time',
+            title: 'Payment Date'
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        },
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        project_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Project Id'
+        },
+        created_at: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'date-time'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Created At'
+        }
+    },
+    type: 'object',
+    required: ['concept', 'amount', 'id', 'project_id'],
+    title: 'ProjectPaymentPublic'
+} as const;
+
+export const ProjectPaymentUpdateSchema = {
+    properties: {
+        concept: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255,
+                    minLength: 1
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Concept'
+        },
+        amount: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Amount'
+        },
+        category: {
+            anyOf: [
+                {
+                    '$ref': '#/components/schemas/PaymentCategory'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        },
+        payment_date: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'date-time'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Payment Date'
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        }
+    },
+    type: 'object',
+    title: 'ProjectPaymentUpdate'
+} as const;
+
+export const ProjectPaymentsPublicSchema = {
+    properties: {
+        data: {
+            items: {
+                '$ref': '#/components/schemas/ProjectPaymentPublic'
+            },
+            type: 'array',
+            title: 'Data'
+        },
+        count: {
+            type: 'integer',
+            title: 'Count'
+        }
+    },
+    type: 'object',
+    required: ['data', 'count'],
+    title: 'ProjectPaymentsPublic'
+} as const;
+
+export const ProjectPublicSchema = {
+    properties: {
+        name: {
+            type: 'string',
+            maxLength: 255,
+            minLength: 1,
+            title: 'Name'
+        },
+        address: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Address'
+        },
+        purchase_price: {
+            type: 'number',
+            minimum: 0,
+            title: 'Purchase Price'
+        },
+        expected_sale_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Expected Sale Price'
+        },
+        actual_sale_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Actual Sale Price'
+        },
+        status: {
+            '$ref': '#/components/schemas/ProjectStatus',
+            default: 'draft'
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        },
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        owner_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Owner Id'
+        },
+        created_at: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'date-time'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Created At'
+        }
+    },
+    type: 'object',
+    required: ['name', 'purchase_price', 'id', 'owner_id'],
+    title: 'ProjectPublic'
+} as const;
+
+export const ProjectStatusSchema = {
+    type: 'string',
+    enum: ['draft', 'in_renovation', 'ready_to_sell', 'sold', 'cancelled'],
+    title: 'ProjectStatus'
+} as const;
+
+export const ProjectUpdateSchema = {
+    properties: {
+        name: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255,
+                    minLength: 1
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Name'
+        },
+        address: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Address'
+        },
+        purchase_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Purchase Price'
+        },
+        expected_sale_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Expected Sale Price'
+        },
+        actual_sale_price: {
+            anyOf: [
+                {
+                    type: 'number',
+                    minimum: 0
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Actual Sale Price'
+        },
+        status: {
+            anyOf: [
+                {
+                    '$ref': '#/components/schemas/ProjectStatus'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        },
+        notes: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 1000
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Notes'
+        }
+    },
+    type: 'object',
+    title: 'ProjectUpdate'
+} as const;
+
+export const ProjectsPublicSchema = {
+    properties: {
+        data: {
+            items: {
+                '$ref': '#/components/schemas/ProjectPublic'
+            },
+            type: 'array',
+            title: 'Data'
+        },
+        count: {
+            type: 'integer',
+            title: 'Count'
+        }
+    },
+    type: 'object',
+    required: ['data', 'count'],
+    title: 'ProjectsPublic'
 } as const;
 
 export const TokenSchema = {

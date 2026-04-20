@@ -5,12 +5,20 @@ from sqlmodel import Session
 
 from app.core.config import settings
 from tests.utils.item import create_random_item
+from tests.utils.project import create_random_project
 
 
 def test_create_item(
-    client: TestClient, superuser_token_headers: dict[str, str]
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
-    data = {"title": "Foo", "description": "Fighters"}
+    project = create_random_project(db)
+    data = {
+        "concept": "Materiales de cocina",
+        "amount": 1500,
+        "category": "materials",
+        "project_id": str(project.id),
+        "notes": "Compra de griferia",
+    }
     response = client.post(
         f"{settings.API_V1_STR}/items/",
         headers=superuser_token_headers,
@@ -18,10 +26,10 @@ def test_create_item(
     )
     assert response.status_code == 200
     content = response.json()
-    assert content["title"] == data["title"]
-    assert content["description"] == data["description"]
+    assert content["concept"] == data["concept"]
+    assert content["amount"] == data["amount"]
+    assert content["project_id"] == data["project_id"]
     assert "id" in content
-    assert "owner_id" in content
 
 
 def test_read_item(
@@ -34,10 +42,10 @@ def test_read_item(
     )
     assert response.status_code == 200
     content = response.json()
-    assert content["title"] == item.title
-    assert content["description"] == item.description
+    assert content["concept"] == item.concept
+    assert content["amount"] == item.amount
     assert content["id"] == str(item.id)
-    assert content["owner_id"] == str(item.owner_id)
+    assert content["project_id"] == str(item.project_id)
 
 
 def test_read_item_not_found(
@@ -83,7 +91,7 @@ def test_update_item(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
     item = create_random_item(db)
-    data = {"title": "Updated title", "description": "Updated description"}
+    data = {"concept": "Pago actualizado", "amount": 2450}
     response = client.put(
         f"{settings.API_V1_STR}/items/{item.id}",
         headers=superuser_token_headers,
@@ -91,16 +99,16 @@ def test_update_item(
     )
     assert response.status_code == 200
     content = response.json()
-    assert content["title"] == data["title"]
-    assert content["description"] == data["description"]
+    assert content["concept"] == data["concept"]
+    assert content["amount"] == data["amount"]
     assert content["id"] == str(item.id)
-    assert content["owner_id"] == str(item.owner_id)
+    assert content["project_id"] == str(item.project_id)
 
 
 def test_update_item_not_found(
     client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:
-    data = {"title": "Updated title", "description": "Updated description"}
+    data = {"concept": "Pago actualizado", "amount": 2450}
     response = client.put(
         f"{settings.API_V1_STR}/items/{uuid.uuid4()}",
         headers=superuser_token_headers,
@@ -115,7 +123,7 @@ def test_update_item_not_enough_permissions(
     client: TestClient, normal_user_token_headers: dict[str, str], db: Session
 ) -> None:
     item = create_random_item(db)
-    data = {"title": "Updated title", "description": "Updated description"}
+    data = {"concept": "Pago actualizado", "amount": 2450}
     response = client.put(
         f"{settings.API_V1_STR}/items/{item.id}",
         headers=normal_user_token_headers,

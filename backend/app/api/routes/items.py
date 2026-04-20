@@ -5,9 +5,31 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message
+from app.models import (
+    Item,
+    ItemCreate,
+    ItemPublic,
+    ItemsPublic,
+    ItemUpdate,
+    Message,
+    Project,
+)
 
 router = APIRouter(prefix="/items", tags=["items"])
+
+
+def _get_item_for_user_or_404(
+    *, session: SessionDep, current_user: CurrentUser, item_id: uuid.UUID
+) -> Item:
+    item = session.get(Item, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    project = session.get(Project, item.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not current_user.is_superuser and project.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+    return item
 
 
 @router.get("/", response_model=ItemsPublic)
@@ -29,12 +51,14 @@ def read_items(
         count_statement = (
             select(func.count())
             .select_from(Item)
-            .where(Item.owner_id == current_user.id)
+            .join(Project, Item.project_id == Project.id)
+            .where(Project.owner_id == current_user.id)
         )
         count = session.exec(count_statement).one()
         statement = (
             select(Item)
-            .where(Item.owner_id == current_user.id)
+            .join(Project, Item.project_id == Project.id)
+            .where(Project.owner_id == current_user.id)
             .order_by(col(Item.created_at).desc())
             .offset(skip)
             .limit(limit)
@@ -50,12 +74,7 @@ def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> 
     """
     Get item by ID.
     """
-    item = session.get(Item, id)
-    if not item:
-        raise HTTPException(status_code=404, detail="Item not found")
-    if not current_user.is_superuser and (item.owner_id != current_user.id):
-        raise HTTPException(status_code=403, detail="Not enough permissions")
-    return item
+    return _get_item_for_user_or_404(session=session, current_user=current_user, item_id=id)
 
 
 @router.post("/", response_model=ItemPublic)
@@ -65,7 +84,12 @@ def create_item(
     """
     Create new item.
     """
-    item = Item.model_validate(item_in, update={"owner_id": current_user.id})
+    project = session.get(Project, item_in.project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not current_user.is_superuser and project.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+    item = Item.model_validate(item_in)
     session.add(item)
     session.commit()
     session.refresh(item)
@@ -83,12 +107,14 @@ def update_item(
     """
     Update an item.
     """
-    item = session.get(Item, id)
-    if not item:
-        raise HTTPException(status_code=404, detail="Item not found")
-    if not current_user.is_superuser and (item.owner_id != current_user.id):
-        raise HTTPException(status_code=403, detail="Not enough permissions")
+    item = _get_item_for_user_or_404(session=session, current_user=current_user, item_id=id)
     update_dict = item_in.model_dump(exclude_unset=True)
+    if "project_id" in update_dict:
+        target_project = session.get(Project, update_dict["project_id"])
+        if not target_project:
+            raise HTTPException(status_code=404, detail="Project not found")
+        if not current_user.is_superuser and target_project.owner_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Not enough permissions")
     item.sqlmodel_update(update_dict)
     session.add(item)
     session.commit()
@@ -103,11 +129,7 @@ def delete_item(
     """
     Delete an item.
     """
-    item = session.get(Item, id)
-    if not item:
-        raise HTTPException(status_code=404, detail="Item not found")
-    if not current_user.is_superuser and (item.owner_id != current_user.id):
-        raise HTTPException(status_code=403, detail="Not enough permissions")
+    item = _get_item_for_user_or_404(session=session, current_user=current_user, item_id=id)
     session.delete(item)
     session.commit()
     return Message(message="Item deleted successfully")

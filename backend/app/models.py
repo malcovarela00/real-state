@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from enum import Enum
 
 from pydantic import EmailStr
 from sqlalchemy import DateTime
@@ -53,7 +54,9 @@ class User(UserBase, table=True):
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
-    items: list["Item"] = Relationship(back_populates="owner", cascade_delete=True)
+    projects: list["Project"] = Relationship(
+        back_populates="owner", cascade_delete=True
+    )
 
 
 # Properties to return via API, id is always required
@@ -67,45 +70,169 @@ class UsersPublic(SQLModel):
     count: int
 
 
+class ProjectStatus(str, Enum):
+    DRAFT = "draft"
+    IN_RENOVATION = "in_renovation"
+    READY_TO_SELL = "ready_to_sell"
+    SOLD = "sold"
+    CANCELLED = "cancelled"
+
+
+class PaymentCategory(str, Enum):
+    COMMISSION = "commission"
+    CLIENT_MEETING = "client_meeting"
+    TRAVEL = "travel"
+    RENOVATION = "renovation"
+    MATERIALS = "materials"
+    OTHER = "other"
+
+
+class ProjectBase(SQLModel):
+    name: str = Field(min_length=1, max_length=255)
+    address: str | None = Field(default=None, max_length=255)
+    purchase_price: float = Field(ge=0)
+    expected_sale_price: float | None = Field(default=None, ge=0)
+    actual_sale_price: float | None = Field(default=None, ge=0)
+    status: ProjectStatus = ProjectStatus.DRAFT
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class ProjectCreate(ProjectBase):
+    pass
+
+
+class ProjectUpdate(ProjectBase):
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]
+    purchase_price: float | None = Field(default=None, ge=0)
+    status: ProjectStatus | None = None
+
+
+class Project(ProjectBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    owner_id: uuid.UUID = Field(  # noqa: A003
+        foreign_key="user.id", nullable=False, ondelete="CASCADE"
+    )
+    owner: User | None = Relationship(back_populates="projects")
+    payments: list["Item"] = Relationship(back_populates="project", cascade_delete=True)
+
+
+class ProjectPublic(ProjectBase):
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    created_at: datetime | None = None
+
+
+class ProjectsPublic(SQLModel):
+    data: list[ProjectPublic]
+    count: int
+
+
 # Shared properties
 class ItemBase(SQLModel):
-    title: str = Field(min_length=1, max_length=255)
-    description: str | None = Field(default=None, max_length=255)
+    concept: str = Field(min_length=1, max_length=255)
+    amount: float = Field(ge=0)
+    category: PaymentCategory = PaymentCategory.OTHER
+    payment_date: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    notes: str | None = Field(default=None, max_length=1000)
+    project_id: uuid.UUID = Field(foreign_key="project.id", nullable=False, ondelete="CASCADE")
 
 
-# Properties to receive on item creation
 class ItemCreate(ItemBase):
     pass
 
 
-# Properties to receive on item update
-class ItemUpdate(ItemBase):
-    title: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]
+class ItemUpdate(SQLModel):
+    concept: str | None = Field(default=None, min_length=1, max_length=255)
+    amount: float | None = Field(default=None, ge=0)
+    category: PaymentCategory | None = None
+    payment_date: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    notes: str | None = Field(default=None, max_length=1000)
+    project_id: uuid.UUID | None = None
 
 
-# Database model, database table inferred from class name
 class Item(ItemBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     created_at: datetime | None = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
-    owner_id: uuid.UUID = Field(
-        foreign_key="user.id", nullable=False, ondelete="CASCADE"
-    )
-    owner: User | None = Relationship(back_populates="items")
+    project: Project | None = Relationship(back_populates="payments")
 
 
-# Properties to return via API, id is always required
 class ItemPublic(ItemBase):
     id: uuid.UUID
-    owner_id: uuid.UUID
     created_at: datetime | None = None
 
 
 class ItemsPublic(SQLModel):
     data: list[ItemPublic]
     count: int
+
+
+class ProjectPaymentBase(SQLModel):
+    concept: str = Field(min_length=1, max_length=255)
+    amount: float = Field(ge=0)
+    category: PaymentCategory = PaymentCategory.OTHER
+    payment_date: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class ProjectPaymentCreate(ProjectPaymentBase):
+    pass
+
+
+class ProjectPaymentUpdate(SQLModel):
+    concept: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]
+    amount: float | None = Field(default=None, ge=0)
+    category: PaymentCategory | None = None
+    payment_date: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class ProjectPaymentPublic(ProjectPaymentBase):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    created_at: datetime | None = None
+
+
+class ProjectPaymentsPublic(SQLModel):
+    data: list[ProjectPaymentPublic]
+    count: int
+
+
+class PaymentCategoryTotal(SQLModel):
+    category: PaymentCategory
+    total_amount: float
+
+
+class ProjectFinancialSummary(SQLModel):
+    project_count: int
+    sold_project_count: int
+    total_purchase_price: float
+    total_expected_sale_price: float
+    total_actual_sale_price: float
+    total_payments: float
+    estimated_profit: float
+    real_profit: float
+    estimated_roi_percent: float | None = None
+    real_roi_percent: float | None = None
+    payments_by_category: list[PaymentCategoryTotal]
 
 
 # Generic message
@@ -121,7 +248,7 @@ class Token(SQLModel):
 
 # Contents of JWT token
 class TokenPayload(SQLModel):
-    sub: str | None = None
+    sub: uuid.UUID | None = None
 
 
 class NewPassword(SQLModel):

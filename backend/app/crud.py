@@ -4,7 +4,16 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.core.security import get_password_hash, verify_password
-from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
+from app.models import (
+    Item,
+    ItemCreate,
+    Project,
+    ProjectCreate,
+    ProjectPaymentCreate,
+    User,
+    UserCreate,
+    UserUpdate,
+)
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
@@ -60,9 +69,29 @@ def authenticate(*, session: Session, email: str, password: str) -> User | None:
     return db_user
 
 
-def create_item(*, session: Session, item_in: ItemCreate, owner_id: uuid.UUID) -> Item:
-    db_item = Item.model_validate(item_in, update={"owner_id": owner_id})
+def create_item(*, session: Session, item_in: ItemCreate) -> Item:
+    db_item = Item.model_validate(item_in)
     session.add(db_item)
     session.commit()
     session.refresh(db_item)
     return db_item
+
+
+def create_project(
+    *, session: Session, project_in: ProjectCreate, owner_id: uuid.UUID
+) -> Project:
+    db_project = Project.model_validate(project_in, update={"owner_id": owner_id})
+    session.add(db_project)
+    session.commit()
+    session.refresh(db_project)
+    return db_project
+
+
+def create_project_payment(
+    *, session: Session, payment_in: ProjectPaymentCreate, project_id: uuid.UUID
+) -> Item:
+    db_payment = Item.model_validate(payment_in, update={"project_id": project_id})
+    session.add(db_payment)
+    session.commit()
+    session.refresh(db_payment)
+    return db_payment

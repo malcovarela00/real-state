@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { type ItemCreate, ItemsService } from "@/client"
+import { type ItemCreate, ItemsService, ProjectsService } from "@/client"
+import { paymentCategoryOptions } from "@/components/Projects/constants"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -27,12 +28,35 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
-  title: z.string().min(1, { message: "Title is required" }),
-  description: z.string().optional(),
+  concept: z.string().min(1, { message: "El concepto es obligatorio" }),
+  amount: z
+    .string()
+    .min(1, { message: "El monto es obligatorio" })
+    .refine((value) => !Number.isNaN(Number(value)) && Number(value) >= 0, {
+      message: "Debe ser mayor o igual a 0",
+    }),
+  category: z.enum([
+    "commission",
+    "client_meeting",
+    "travel",
+    "renovation",
+    "materials",
+    "other",
+  ] as const),
+  payment_date: z.string().optional(),
+  notes: z.string().optional(),
+  project_id: z.string().uuid({ message: "Selecciona un proyecto valido" }),
 })
 
 type FormData = z.infer<typeof formSchema>
@@ -41,14 +65,22 @@ const AddItem = () => {
   const [isOpen, setIsOpen] = useState(false)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
+  const { data: projects } = useQuery({
+    queryFn: () => ProjectsService.readProjects({ skip: 0, limit: 100 }),
+    queryKey: ["projects"],
+  })
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
     criteriaMode: "all",
     defaultValues: {
-      title: "",
-      description: "",
+      concept: "",
+      amount: "",
+      category: "other",
+      payment_date: "",
+      notes: "",
+      project_id: "",
     },
   })
 
@@ -67,7 +99,16 @@ const AddItem = () => {
   })
 
   const onSubmit = (data: FormData) => {
-    mutation.mutate(data)
+    mutation.mutate({
+      concept: data.concept,
+      amount: Number(data.amount),
+      category: data.category,
+      payment_date: data.payment_date
+        ? new Date(data.payment_date).toISOString()
+        : undefined,
+      notes: data.notes || null,
+      project_id: data.project_id,
+    })
   }
 
   return (
@@ -75,14 +116,14 @@ const AddItem = () => {
       <DialogTrigger asChild>
         <Button className="my-4">
           <Plus className="mr-2" />
-          Add Item
+          Add Payment
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Item</DialogTitle>
+          <DialogTitle>Add Payment</DialogTitle>
           <DialogDescription>
-            Fill in the details to add a new item.
+            Registra un pago o gasto para un proyecto.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -90,15 +131,15 @@ const AddItem = () => {
             <div className="grid gap-4 py-4">
               <FormField
                 control={form.control}
-                name="title"
+                name="concept"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      Title <span className="text-destructive">*</span>
+                      Concepto <span className="text-destructive">*</span>
                     </FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Title"
+                        placeholder="Ej: Materiales de cocina"
                         type="text"
                         {...field}
                         required
@@ -111,12 +152,104 @@ const AddItem = () => {
 
               <FormField
                 control={form.control}
-                name="description"
+                name="amount"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>
+                      Monto <span className="text-destructive">*</span>
+                    </FormLabel>
                     <FormControl>
-                      <Input placeholder="Description" type="text" {...field} />
+                      <Input
+                        min={0}
+                        placeholder="0"
+                        step="0.01"
+                        type="number"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Categoria</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecciona una categoria" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {paymentCategoryOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="project_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Proyecto <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecciona un proyecto" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {(projects?.data ?? []).map((project) => (
+                          <SelectItem key={project.id} value={project.id}>
+                            {project.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="payment_date"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Fecha de pago</FormLabel>
+                    <FormControl>
+                      <Input type="datetime-local" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Notas</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Observaciones del pago"
+                        type="text"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -130,7 +263,11 @@ const AddItem = () => {
                   Cancel
                 </Button>
               </DialogClose>
-              <LoadingButton type="submit" loading={mutation.isPending}>
+              <LoadingButton
+                type="submit"
+                loading={mutation.isPending}
+                disabled={(projects?.data.length ?? 0) === 0}
+              >
                 Save
               </LoadingButton>
             </DialogFooter>

@@ -2,9 +2,10 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { Check, Copy } from "lucide-react"
 
 import type { ItemPublic } from "@/client"
+import { getPaymentCategoryLabel } from "@/components/Projects/constants"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard"
-import { cn } from "@/lib/utils"
 import { ItemActionsMenu } from "./ItemActionsMenu"
 
 function CopyId({ id }: { id: string }) {
@@ -38,28 +39,39 @@ export const columns: ColumnDef<ItemPublic>[] = [
     cell: ({ row }) => <CopyId id={row.original.id} />,
   },
   {
-    accessorKey: "title",
-    header: "Title",
+    accessorKey: "concept",
+    header: "Concepto",
     cell: ({ row }) => (
-      <span className="font-medium">{row.original.title}</span>
+      <span className="font-medium">{row.original.concept}</span>
     ),
   },
   {
-    accessorKey: "description",
-    header: "Description",
-    cell: ({ row }) => {
-      const description = row.original.description
-      return (
-        <span
-          className={cn(
-            "max-w-xs truncate block text-muted-foreground",
-            !description && "italic",
-          )}
-        >
-          {description || "No description"}
-        </span>
-      )
-    },
+    accessorKey: "category",
+    header: "Categoria",
+    cell: ({ row }) => (
+      <Badge variant="secondary">
+        {getPaymentCategoryLabel(row.original.category)}
+      </Badge>
+    ),
+  },
+  {
+    accessorKey: "amount",
+    header: "Monto",
+    cell: ({ row }) =>
+      new Intl.NumberFormat("es-AR", {
+        style: "currency",
+        currency: "ARS",
+        maximumFractionDigits: 0,
+      }).format(row.original.amount),
+  },
+  {
+    accessorKey: "project_id",
+    header: "Proyecto ID",
+    cell: ({ row }) => (
+      <span className="font-mono text-xs text-muted-foreground">
+        {row.original.project_id}
+      </span>
+    ),
   },
   {
     id: "actions",

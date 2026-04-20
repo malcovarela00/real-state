@@ -1,7 +1,7 @@
 from sqlmodel import SQLModel
 
 from app.core.db import engine
-from app.models import Item, User  # noqa: F401
+from app.models import Item, Project, User  # noqa: F401
 
 
 def main() -> None:

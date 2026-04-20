@@ -14,15 +14,22 @@ export type HTTPValidationError = {
 };
 
 export type ItemCreate = {
-    title: string;
-    description?: (string | null);
+    concept: string;
+    amount: number;
+    category?: PaymentCategory;
+    payment_date?: string;
+    notes?: (string | null);
+    project_id: string;
 };
 
 export type ItemPublic = {
-    title: string;
-    description?: (string | null);
+    concept: string;
+    amount: number;
+    category?: PaymentCategory;
+    payment_date?: string;
+    notes?: (string | null);
+    project_id: string;
     id: string;
-    owner_id: string;
     created_at?: (string | null);
 };
 
@@ -32,8 +39,12 @@ export type ItemsPublic = {
 };
 
 export type ItemUpdate = {
-    title?: (string | null);
-    description?: (string | null);
+    concept?: (string | null);
+    amount?: (number | null);
+    category?: (PaymentCategory | null);
+    payment_date?: (string | null);
+    notes?: (string | null);
+    project_id?: (string | null);
 };
 
 export type Message = {
@@ -45,11 +56,104 @@ export type NewPassword = {
     new_password: string;
 };
 
+export type PaymentCategory = 'commission' | 'client_meeting' | 'travel' | 'renovation' | 'materials' | 'other';
+
+export type PaymentCategoryTotal = {
+    category: PaymentCategory;
+    total_amount: number;
+};
+
 export type PrivateUserCreate = {
     email: string;
     password: string;
     full_name: string;
     is_verified?: boolean;
+};
+
+export type ProjectCreate = {
+    name: string;
+    address?: (string | null);
+    purchase_price: number;
+    expected_sale_price?: (number | null);
+    actual_sale_price?: (number | null);
+    status?: ProjectStatus;
+    notes?: (string | null);
+};
+
+export type ProjectFinancialSummary = {
+    project_count: number;
+    sold_project_count: number;
+    total_purchase_price: number;
+    total_expected_sale_price: number;
+    total_actual_sale_price: number;
+    total_payments: number;
+    estimated_profit: number;
+    real_profit: number;
+    estimated_roi_percent?: (number | null);
+    real_roi_percent?: (number | null);
+    payments_by_category: Array<PaymentCategoryTotal>;
+};
+
+export type ProjectPaymentCreate = {
+    concept: string;
+    amount: number;
+    category?: PaymentCategory;
+    payment_date?: string;
+    notes?: (string | null);
+};
+
+export type ProjectPaymentPublic = {
+    concept: string;
+    amount: number;
+    category?: PaymentCategory;
+    payment_date?: string;
+    notes?: (string | null);
+    id: string;
+    project_id: string;
+    created_at?: (string | null);
+};
+
+export type ProjectPaymentsPublic = {
+    data: Array<ProjectPaymentPublic>;
+    count: number;
+};
+
+export type ProjectPaymentUpdate = {
+    concept?: (string | null);
+    amount?: (number | null);
+    category?: (PaymentCategory | null);
+    payment_date?: (string | null);
+    notes?: (string | null);
+};
+
+export type ProjectPublic = {
+    name: string;
+    address?: (string | null);
+    purchase_price: number;
+    expected_sale_price?: (number | null);
+    actual_sale_price?: (number | null);
+    status?: ProjectStatus;
+    notes?: (string | null);
+    id: string;
+    owner_id: string;
+    created_at?: (string | null);
+};
+
+export type ProjectsPublic = {
+    data: Array<ProjectPublic>;
+    count: number;
+};
+
+export type ProjectStatus = 'draft' | 'in_renovation' | 'ready_to_sell' | 'sold' | 'cancelled';
+
+export type ProjectUpdate = {
+    name?: (string | null);
+    address?: (string | null);
+    purchase_price?: (number | null);
+    expected_sale_price?: (number | null);
+    actual_sale_price?: (number | null);
+    status?: (ProjectStatus | null);
+    notes?: (string | null);
 };
 
 export type Token = {
@@ -176,6 +280,77 @@ export type PrivateCreateUserData = {
 };
 
 export type PrivateCreateUserResponse = (UserPublic);
+
+export type ProjectsGetFinancialSummaryResponse = (ProjectFinancialSummary);
+
+export type ProjectsReadProjectsData = {
+    limit?: number;
+    skip?: number;
+};
+
+export type ProjectsReadProjectsResponse = (ProjectsPublic);
+
+export type ProjectsCreateProjectData = {
+    requestBody: ProjectCreate;
+};
+
+export type ProjectsCreateProjectResponse = (ProjectPublic);
+
+export type ProjectsReadProjectData = {
+    id: string;
+};
+
+export type ProjectsReadProjectResponse = (ProjectPublic);
+
+export type ProjectsUpdateProjectData = {
+    id: string;
+    requestBody: ProjectUpdate;
+};
+
+export type ProjectsUpdateProjectResponse = (ProjectPublic);
+
+export type ProjectsDeleteProjectData = {
+    id: string;
+};
+
+export type ProjectsDeleteProjectResponse = (Message);
+
+export type ProjectsReadProjectPaymentsData = {
+    limit?: number;
+    projectId: string;
+    skip?: number;
+};
+
+export type ProjectsReadProjectPaymentsResponse = (ProjectPaymentsPublic);
+
+export type ProjectsCreateProjectPaymentData = {
+    projectId: string;
+    requestBody: ProjectPaymentCreate;
+};
+
+export type ProjectsCreateProjectPaymentResponse = (ProjectPaymentPublic);
+
+export type ProjectsReadProjectPaymentData = {
+    paymentId: string;
+    projectId: string;
+};
+
+export type ProjectsReadProjectPaymentResponse = (ProjectPaymentPublic);
+
+export type ProjectsUpdateProjectPaymentData = {
+    paymentId: string;
+    projectId: string;
+    requestBody: ProjectPaymentUpdate;
+};
+
+export type ProjectsUpdateProjectPaymentResponse = (ProjectPaymentPublic);
+
+export type ProjectsDeleteProjectPaymentData = {
+    paymentId: string;
+    projectId: string;
+};
+
+export type ProjectsDeleteProjectPaymentResponse = (Message);
 
 export type UsersReadUsersData = {
     limit?: number;
