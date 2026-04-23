@@ -5,7 +5,7 @@ import { logInUser } from "./utils/user"
 
 test("Payment page is accessible and shows correct title", async ({ page }) => {
   await page.goto("/payment")
-  await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Pagos" })).toBeVisible()
   await expect(
     page.getByText("Crea y gestiona pagos vinculados a proyectos"),
   ).toBeVisible()

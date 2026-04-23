@@ -87,8 +87,8 @@ export const columns: ColumnDef<ProjectPublic>[] = [
     cell: ({ row }) => (
       <Button variant="outline" size="sm" asChild>
         <RouterLink
-          to="/projects/$projectId/payments"
-          params={{ projectId: row.original.id }}
+          to="/payment"
+          search={{ projectId: row.original.id }}
         >
           <Wallet className="mr-2 size-4" />
           Ver pagos

@@ -12,6 +12,10 @@ export class ItemsService {
      * @param data The data for the request.
      * @param data.skip
      * @param data.limit
+     * @param data.project_id
+     * @param data.category
+     * @param data.min_amount
+     * @param data.max_amount
      * @returns ItemsPublic Successful Response
      * @throws ApiError
      */
@@ -21,7 +25,11 @@ export class ItemsService {
             url: '/api/v1/items/',
             query: {
                 skip: data.skip,
-                limit: data.limit
+                limit: data.limit,
+                project_id: data.project_id,
+                category: data.category,
+                min_amount: data.min_amount,
+                max_amount: data.max_amount
             },
             errors: {
                 422: 'Validation Error'

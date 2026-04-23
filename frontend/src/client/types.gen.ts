@@ -225,7 +225,11 @@ export type ValidationError = {
 };
 
 export type ItemsReadItemsData = {
+    category?: (PaymentCategory | null);
     limit?: number;
+    max_amount?: (number | null);
+    min_amount?: (number | null);
+    project_id?: (string | null);
     skip?: number;
 };
 

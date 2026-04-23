@@ -3,7 +3,9 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from app import crud
 from app.core.config import settings
+from app.models import ItemCreate, PaymentCategory
 from tests.utils.item import create_random_item
 from tests.utils.project import create_random_project
 
@@ -88,6 +90,74 @@ def test_read_items(
     assert response.status_code == 200
     content = response.json()
     assert len(content["data"]) >= 2
+
+
+def test_read_items_filters(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    create_random_item(db)
+    project = create_random_project(db)
+    crud.create_item(
+        session=db,
+        item_in=ItemCreate(
+            concept="m1",
+            amount=100,
+            category=PaymentCategory.MATERIALS,
+            project_id=project.id,
+            user_id=project.owner_id,
+        ),
+    )
+    crud.create_item(
+        session=db,
+        item_in=ItemCreate(
+            concept="t1",
+            amount=5000,
+            category=PaymentCategory.TRAVEL,
+            project_id=project.id,
+            user_id=project.owner_id,
+        ),
+    )
+
+    r1 = client.get(
+        f"{settings.API_V1_STR}/items/",
+        headers=superuser_token_headers,
+        params={"project_id": str(project.id)},
+    )
+    assert r1.status_code == 200
+    c1 = r1.json()
+    assert c1["count"] == 2
+    assert all(row["project_id"] == str(project.id) for row in c1["data"])
+
+    r2 = client.get(
+        f"{settings.API_V1_STR}/items/",
+        headers=superuser_token_headers,
+        params={"category": "travel"},
+    )
+    assert r2.status_code == 200
+    c2 = r2.json()
+    assert c2["count"] == 1
+    assert c2["data"][0]["concept"] == "t1"
+
+    r3 = client.get(
+        f"{settings.API_V1_STR}/items/",
+        headers=superuser_token_headers,
+        params={"project_id": str(project.id), "min_amount": 200},
+    )
+    assert r3.status_code == 200
+    c3 = r3.json()
+    assert c3["count"] == 1
+    assert c3["data"][0]["concept"] == "t1"
+
+
+def test_read_items_rejects_inverted_amount_range(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    response = client.get(
+        f"{settings.API_V1_STR}/items/",
+        headers=superuser_token_headers,
+        params={"min_amount": 100, "max_amount": 50},
+    )
+    assert response.status_code == 422
 
 
 def test_update_item(

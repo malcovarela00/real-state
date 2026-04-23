@@ -21,7 +21,7 @@ import { User } from "./User"
 
 const workspaceItems: Item[] = [
   { icon: Home, title: "Dashboard", path: "/" },
-  { icon: Briefcase, title: "Payment", path: "/payment" },
+  { icon: Briefcase, title: "Pagos", path: "/payment" },
   { icon: FolderKanban, title: "Projects", path: "/projects" },
 ]
 
