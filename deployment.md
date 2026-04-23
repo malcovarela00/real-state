@@ -1,204 +1,90 @@
-# FastAPI Project - Deployment
+# Despliegue — Real State
 
-You can deploy the project using Docker Compose to a remote server.
+Puedes desplegar la aplicación en un servidor remoto con **Docker Compose**. El diseño actual asume un **Traefik** público que termina TLS (Let’s Encrypt) y enruta por hostname a los contenedores.
 
-This project expects you to have a Traefik proxy handling communication to the outside world and HTTPS certificates.
+También puedes automatizar el despliegue con **GitHub Actions** (runners self-hosted); en `.github/workflows/` ya hay flujos de ejemplo para staging y producción.
 
-You can use CI/CD (continuous integration and continuous deployment) systems to deploy automatically, there are already configurations to do it with GitHub Actions.
+Documentación relacionada: [README](./README.md), [desarrollo](./development.md), [backend](./backend/README.md), [seguridad](./SECURITY.md).
 
-But you have to configure a couple things first. 🤓
+## Requisitos previos
 
-## Preparation
+- Servidor (VPS u otro) con IP fija o DNS estable.
+- **DNS** del dominio apuntando al servidor; conviene un **comodín** (`*.tudominio.com`) para subdominios como `api`, `dashboard`, `traefik` y, si usas staging, `*.staging.tudominio.com` (ajusta a tu convención de nombres).
+- **Docker Engine** instalado en el servidor (no hace falta Docker Desktop).
+- Red Docker **`traefik-public`** creada una vez (ver más abajo), compartida entre Traefik y este stack.
 
-* Have a remote server ready and available.
-* Configure the DNS records of your domain to point to the IP of the server you just created.
-* Configure a wildcard subdomain for your domain, so that you can have multiple subdomains for different services, e.g. `*.fastapi-project.example.com`. This will be useful for accessing different components, like `dashboard.fastapi-project.example.com`, `api.fastapi-project.example.com`, `traefik.fastapi-project.example.com`, `adminer.fastapi-project.example.com`, etc. And also for `staging`, like `dashboard.staging.fastapi-project.example.com`, `adminer.staging.fastapi-project.example.com`, etc.
-* Install and configure [Docker](https://docs.docker.com/engine/install/) on the remote server (Docker Engine, not Docker Desktop).
+## Traefik público (una sola vez)
 
-## Public Traefik
+Traefik recibe el tráfico 80/443, obtiene certificados y envía cada host al servicio correcto según las etiquetas del `compose.yml` de la aplicación.
 
-We need a Traefik proxy to handle incoming connections and HTTPS certificates.
-
-You need to do these next steps only once.
-
-### Traefik Docker Compose
-
-* Create a remote directory to store your Traefik Docker Compose file:
+### 1. Directorio en el servidor
 
 ```bash
 mkdir -p /root/code/traefik-public/
 ```
 
-Copy the Traefik Docker Compose file to your server. You could do it by running the command `rsync` in your local terminal:
+### 2. Copiar el manifiesto
+
+Desde tu máquina local (ajusta usuario y host):
 
 ```bash
-rsync -a compose.traefik.yml root@your-server.example.com:/root/code/traefik-public/
+rsync -a compose.traefik.yml root@tudominio.example.com:/root/code/traefik-public/
 ```
 
-### Traefik Public Network
+El archivo [compose.traefik.yml](./compose.traefik.yml) define el contenedor Traefik y espera la red externa `traefik-public`.
 
-This Traefik will expect a Docker "public network" named `traefik-public` to communicate with your stack(s).
+### 3. Crear la red compartida
 
-This way, there will be a single public Traefik proxy that handles the communication (HTTP and HTTPS) with the outside world, and then behind that, you could have one or more stacks with different domains, even if they are on the same single server.
-
-To create a Docker "public network" named `traefik-public` run the following command in your remote server:
+En el servidor:
 
 ```bash
 docker network create traefik-public
 ```
 
-### Traefik Environment Variables
+Así un único Traefik puede exponer varios proyectos que se conecten a la misma red.
 
-The Traefik Docker Compose file expects some environment variables to be set in your terminal before starting it. You can do it by running the following commands in your remote server.
+### 4. Variables de entorno para Traefik
 
-* Create the username for HTTP Basic Auth, e.g.:
+En el servidor, antes de `docker compose up` del Traefik:
 
 ```bash
 export USERNAME=admin
+export PASSWORD='una-contraseña-segura'
+export HASHED_PASSWORD=$(openssl passwd -apr1 "$PASSWORD")
+export DOMAIN=tudominio.example.com
+export EMAIL=tu-correo@tudominio.example.com
 ```
 
-* Create an environment variable with the password for HTTP Basic Auth, e.g.:
+Usa un correo real para Let’s Encrypt (no sirve un placeholder tipo `@example.com`).
+
+Comprueba el hash si quieres:
 
 ```bash
-export PASSWORD=changethis
+echo "$HASHED_PASSWORD"
 ```
 
-* Use openssl to generate the "hashed" version of the password for HTTP Basic Auth and store it in an environment variable:
-
-```bash
-export HASHED_PASSWORD=$(openssl passwd -apr1 $PASSWORD)
-```
-
-To verify that the hashed password is correct, you can print it:
-
-```bash
-echo $HASHED_PASSWORD
-```
-
-* Create an environment variable with the domain name for your server, e.g.:
-
-```bash
-export DOMAIN=fastapi-project.example.com
-```
-
-* Create an environment variable with the email for Let's Encrypt, e.g.:
-
-```bash
-export EMAIL=admin@example.com
-```
-
-**Note**: you need to set a different email, an email `@example.com` won't work.
-
-### Start the Traefik Docker Compose
-
-Go to the directory where you copied the Traefik Docker Compose file in your remote server:
+### 5. Arrancar Traefik
 
 ```bash
 cd /root/code/traefik-public/
-```
-
-Now with the environment variables set and the `compose.traefik.yml` in place, you can start the Traefik Docker Compose running the following command:
-
-```bash
 docker compose -f compose.traefik.yml up -d
 ```
 
-## Deploy the FastAPI Project
+El dashboard quedará protegido con HTTP Basic y expuesto en `https://traefik.${DOMAIN}` (según las etiquetas del archivo).
 
-Now that you have Traefik in place you can deploy your FastAPI project with Docker Compose.
+## Desplegar la aplicación (Real State)
 
-**Note**: You might want to jump ahead to the section about Continuous Deployment with GitHub Actions.
+### Copiar el código
 
-## Copy the Code
-
-```bash
-rsync -av --filter=":- .gitignore" ./ root@your-server.example.com:/root/code/app/
-```
-
-Note: `--filter=":- .gitignore"` tells `rsync` to use the same rules as git, ignore files ignored by git, like the Python virtual environment.
-
-## Environment Variables
-
-You need to set some environment variables first.
-
-### Generate secret keys
-
-Some environment variables in the `.env` file have a default value of `changethis`.
-
-You have to change them with a secret key, to generate secret keys you can run the following command:
+Ejemplo con `rsync` (ignora lo mismo que Git):
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
+rsync -av --filter=":- .gitignore" ./ root@tudominio.example.com:/root/code/app/
 ```
 
-Copy the content and use that as password / secret key. And run that again to generate another secure key.
+### Usar solo `compose.yml` en producción
 
-### Required Environment Variables
-
-Set the `ENVIRONMENT`, by default `local` (for development), but when deploying to a server you would put something like `staging` or `production`:
-
-```bash
-export ENVIRONMENT=production
-```
-
-Set the `DOMAIN`, by default `localhost` (for development), but when deploying you would use your own domain, for example:
-
-```bash
-export DOMAIN=fastapi-project.example.com
-```
-
-Set the `POSTGRES_PASSWORD` to something different than `changethis`:
-
-```bash
-export POSTGRES_PASSWORD="changethis"
-```
-
-Set the `SECRET_KEY`, used to sign tokens:
-
-```bash
-export SECRET_KEY="changethis"
-```
-
-Note: you can use the Python command above to generate a secure secret key.
-
-Set the `FIRST_SUPER_USER_PASSWORD` to something different than `changethis`:
-
-```bash
-export FIRST_SUPERUSER_PASSWORD="changethis"
-```
-
-Set the `BACKEND_CORS_ORIGINS` to include your domain:
-
-```bash
-export BACKEND_CORS_ORIGINS="https://dashboard.${DOMAIN?Variable not set},https://api.${DOMAIN?Variable not set}"
-```
-
-You can set several other environment variables:
-
-* `PROJECT_NAME`: The name of the project, used in the API for the docs and emails.
-* `STACK_NAME`: The name of the stack used for Docker Compose labels and project name, this should be different for `staging`, `production`, etc. You could use the same domain replacing dots with dashes, e.g. `fastapi-project-example-com` and `staging-fastapi-project-example-com`.
-* `BACKEND_CORS_ORIGINS`: A list of allowed CORS origins separated by commas.
-* `FIRST_SUPERUSER`: The email of the first superuser, this superuser will be the one that can create new users.
-* `SMTP_HOST`: The SMTP server host to send emails, this would come from your email provider (E.g. Mailgun, Sparkpost, Sendgrid, etc).
-* `SMTP_USER`: The SMTP server user to send emails.
-* `SMTP_PASSWORD`: The SMTP server password to send emails.
-* `EMAILS_FROM_EMAIL`: The email account to send emails from.
-* `POSTGRES_SERVER`: The hostname of the PostgreSQL server. You can leave the default of `db`, provided by the same Docker Compose. You normally wouldn't need to change this unless you are using a third-party provider.
-* `POSTGRES_PORT`: The port of the PostgreSQL server. You can leave the default. You normally wouldn't need to change this unless you are using a third-party provider.
-* `POSTGRES_USER`: The Postgres user, you can leave the default.
-* `POSTGRES_DB`: The database name to use for this application. You can leave the default of `app`.
-* `SENTRY_DSN`: The DSN for Sentry, if you are using it.
-
-## GitHub Actions Environment Variables
-
-There are some environment variables only used by GitHub Actions that you can configure:
-
-* `LATEST_CHANGES`: Used by the GitHub Action [latest-changes](https://github.com/tiangolo/latest-changes) to automatically add release notes based on the PRs merged. It's a personal access token, read the docs for details.
-* `SMOKESHOW_AUTH_KEY`: Used to handle and publish the code coverage using [Smokeshow](https://github.com/samuelcolvin/smokeshow), follow their instructions to create a (free) Smokeshow key.
-
-### Deploy with Docker Compose
-
-With the environment variables in place, you can deploy with Docker Compose:
+En producción **no** uses `compose.override.yml` (es para desarrollo local). Indica explícitamente el archivo:
 
 ```bash
 cd /root/code/app/
@@ -206,139 +92,130 @@ docker compose -f compose.yml build
 docker compose -f compose.yml up -d
 ```
 
-For production you wouldn't want to have the overrides in `compose.override.yml`, that's why we explicitly specify `compose.yml` as the file to use.
+Si despliegas varios entornos en el mismo host, usa `--project-name` con un `STACK_NAME` distinto por entorno (como hacen los workflows de GitHub Actions).
 
-## Continuous Deployment (CD)
+### Persistencia de datos (SQLite)
 
-You can use GitHub Actions to deploy your project automatically. 😎
+El `compose.yml` actual monta el volumen **`app-sqlite-data`** y fija la base en el contenedor como SQLite en `/app/backend/data/app.db`. Los datos sobreviven a recrear contenedores mientras no borres el volumen.
 
-You can have multiple environment deployments.
+- Haz **copias de seguridad** del volumen o del archivo si el entorno es importante.
+- Si en el futuro migras a PostgreSQL u otro motor, habrá que ampliar el Compose y el flujo de migraciones; esta guía describe el stack tal como está en el repositorio.
 
-There are already two environments configured, `staging` and `production`. 🚀
+## Variables de entorno
 
-### Install GitHub Actions Runner
-
-* On your remote server, create a user for your GitHub Actions:
-
-```bash
-sudo adduser github
-```
-
-* Add Docker permissions to the `github` user:
+### Generar secretos
 
 ```bash
-sudo usermod -aG docker github
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-* Temporarily switch to the `github` user:
+Úsalo para `SECRET_KEY` y contraseñas fuertes. En entornos distintos de `local`, la aplicación **rechaza** valores por defecto tipo `changethis` en secretos críticos (ver `app/core/config.py`).
+
+### Variables que usa `compose.yml` (sustitución en el manifiesto)
+
+Deben existir en el entorno donde ejecutas `docker compose` o en un archivo **`.env`** en el directorio del proyecto (Compose lo lee automáticamente):
+
+| Variable | Descripción |
+|----------|-------------|
+| `DOMAIN` | Dominio base (sin `https://`). Ej.: `tudominio.example.com`. |
+| `STACK_NAME` | Prefijo estable para routers de Traefik y nombre lógico del proyecto; distinto entre staging y producción. Ej.: `real-state-prod`. |
+| `DOCKER_IMAGE_BACKEND` / `DOCKER_IMAGE_FRONTEND` | Nombre (y opcionalmente tag vía `TAG`) de las imágenes definidas en Compose. Ej. locales: `backend`, `frontend`. |
+| `TAG` | Tag de imagen (por defecto suele usarse `latest` si no se define). |
+| `FRONTEND_HOST` | URL pública del SPA, p. ej. `https://dashboard.tudominio.example.com`. Entra en CORS vía settings. |
+| `ENVIRONMENT` | `staging` o `production` (no `local` en servidor). |
+| `SECRET_KEY` | Firma de tokens JWT. |
+| `FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD` | Usuario inicial administrador. |
+| `BACKEND_CORS_ORIGINS` | Orígenes permitidos separados por comas, p. ej. `https://dashboard.tudominio.example.com`. |
+| `PROJECT_NAME` | Nombre del proyecto en API y correos (requerido por la app). |
+
+Las claves SMTP y Sentry se pasan a los servicios según tu `.env`; el build del frontend usa `VITE_API_URL=https://api.${DOMAIN}` definido en el `compose.yml`.
+
+Dentro de los contenedores, `DATABASE_URL` para SQLite lo fija el propio Compose (`sqlite:////app/backend/data/app.db`); no hace falta PostgreSQL en este manifiesto.
+
+### Ejemplo de exportación rápida (servidor)
+
+Ajusta valores y dominios:
 
 ```bash
-sudo su - github
+export ENVIRONMENT=production
+export DOMAIN=tudominio.example.com
+export STACK_NAME=real-state-prod
+export DOCKER_IMAGE_BACKEND=backend
+export DOCKER_IMAGE_FRONTEND=frontend
+export FRONTEND_HOST="https://dashboard.tudominio.example.com"
+export BACKEND_CORS_ORIGINS="https://dashboard.tudominio.example.com"
+export SECRET_KEY="(genera uno seguro)"
+export FIRST_SUPERUSER="admin@tudominio.example.com"
+export FIRST_SUPERUSER_PASSWORD="(genera uno seguro)"
+export PROJECT_NAME="Real State"
+# SMTP opcional pero recomendable para recuperación de contraseña, etc.
+export SMTP_HOST="..."
+export SMTP_USER="..."
+export SMTP_PASSWORD="..."
+export EMAILS_FROM_EMAIL="noreply@tudominio.example.com"
 ```
 
-* Go to the `github` user's home directory:
+## Despliegue continuo con GitHub Actions
 
-```bash
-cd
-```
+Los workflows [deploy-staging.yml](.github/workflows/deploy-staging.yml) y [deploy-production.yml](.github/workflows/deploy-production.yml) están pensados para **runners self-hosted** con etiquetas `staging` / `production`.
 
-* [Install a GitHub Action self-hosted runner following the official guide](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/adding-self-hosted-runners#adding-a-self-hosted-runner-to-a-repository).
+Pasos típicos:
 
-* When asked about labels, add a label for the environment, e.g. `production`. You can also add labels later.
+1. Instalar y registrar el runner en el servidor (documentación oficial de GitHub).
+2. Dar al usuario del runner permisos para usar Docker (`docker` group).
+3. Opcional: instalar el runner como servicio (`svc.sh`).
+4. Definir **secrets** en el repositorio.
 
-After installing, the guide would tell you to run a command to start the runner. Nevertheless, it would stop once you terminate that process or if your local connection to your server is lost.
+### Secretos usados por los workflows de despliegue
 
-To make sure it runs on startup and continues running, you can install it as a service. To do that, exit the `github` user and go back to the `root` user:
+Los jobs exportan al entorno del runner:
 
-```bash
-exit
-```
+- `DOMAIN_PRODUCTION` / `DOMAIN_STAGING`
+- `STACK_NAME_PRODUCTION` / `STACK_NAME_STAGING`
+- `SECRET_KEY`
+- `FIRST_SUPERUSER`
+- `FIRST_SUPERUSER_PASSWORD`
+- `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`
+- `EMAILS_FROM_EMAIL`
+- `SENTRY_DSN` (opcional; puede estar vacío si no usas Sentry)
 
-After you do it, you will be on the previous user again. And you will be on the previous directory, belonging to that user.
+El `docker compose` del workflow sigue necesitando que el resto de variables de sustitución (`DOCKER_IMAGE_*`, `FRONTEND_HOST`, `PROJECT_NAME`, `BACKEND_CORS_ORIGINS`, etc.) estén disponibles: suele resolverse con un archivo **`.env`** en el servidor (no commiteado) en el directorio de trabajo del runner, o ampliando el workflow para escribir ese archivo desde más secrets.
 
-Before being able to go the `github` user directory, you need to become the `root` user (you might already be):
+### Otros workflows (no despliegue)
 
-```bash
-sudo su
-```
+En el repo pueden existir secretos adicionales para CI (por ejemplo cobertura o notas de release). Revisa `.github/workflows/` para cada caso.
 
-* As the `root` user, go to the `actions-runner` directory inside of the `github` user's home directory:
+### Ramas y disparadores
 
-```bash
-cd /home/github/actions-runner
-```
+- **Staging**: push a la rama configurada (por defecto `master` en el archivo actual).
+- **Producción**: publicación de un **release** en GitHub.
 
-* Install the self-hosted runner as a service with the user `github`:
+Ajusta ramas y condiciones según tu flujo de trabajo.
 
-```bash
-./svc.sh install github
-```
+## URLs de ejemplo
 
-* Start the service:
+Sustituye `tudominio.example.com` por tu dominio.
 
-```bash
-./svc.sh start
-```
+| Recurso | URL |
+|---------|-----|
+| Dashboard Traefik | `https://traefik.tudominio.example.com` |
+| Frontend (SPA) | `https://dashboard.tudominio.example.com` |
+| API (base) | `https://api.tudominio.example.com` |
+| Swagger | `https://api.tudominio.example.com/docs` |
+| ReDoc | `https://api.tudominio.example.com/redoc` |
 
-* Check the status of the service:
+### Staging (mismo patrón con subdominio de staging)
 
-```bash
-./svc.sh status
-```
+Si tu DNS y variables usan un dominio tipo `staging.tudominio.example.com`:
 
-You can read more about it in the official guide: [Configuring the self-hosted runner application as a service](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/configuring-the-self-hosted-runner-application-as-a-service).
+| Recurso | URL |
+|---------|-----|
+| Frontend | `https://dashboard.staging.tudominio.example.com` |
+| API | `https://api.staging.tudominio.example.com` |
+| Swagger | `https://api.staging.tudominio.example.com/docs` |
 
-### Set Secrets
+La convención exacta depende de cómo definas `DOMAIN` y los registros DNS wildcard.
 
-On your repository, configure secrets for the environment variables you need, the same ones described above, including `SECRET_KEY`, etc. Follow the [official GitHub guide for setting repository secrets](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-a-repository).
+---
 
-The current Github Actions workflows expect these secrets:
-
-* `DOMAIN_PRODUCTION`
-* `DOMAIN_STAGING`
-* `STACK_NAME_PRODUCTION`
-* `STACK_NAME_STAGING`
-* `EMAILS_FROM_EMAIL`
-* `FIRST_SUPERUSER`
-* `FIRST_SUPERUSER_PASSWORD`
-* `POSTGRES_PASSWORD`
-* `SECRET_KEY`
-* `LATEST_CHANGES`
-* `SMOKESHOW_AUTH_KEY`
-
-## GitHub Action Deployment Workflows
-
-There are GitHub Action workflows in the `.github/workflows` directory already configured for deploying to the environments (GitHub Actions runners with the labels):
-
-* `staging`: after pushing (or merging) to the branch `master`.
-* `production`: after publishing a release.
-
-If you need to add extra environments you could use those as a starting point.
-
-## URLs
-
-Replace `fastapi-project.example.com` with your domain.
-
-### Main Traefik Dashboard
-
-Traefik UI: `https://traefik.fastapi-project.example.com`
-
-### Production
-
-Frontend: `https://dashboard.fastapi-project.example.com`
-
-Backend API docs: `https://api.fastapi-project.example.com/docs`
-
-Backend API base URL: `https://api.fastapi-project.example.com`
-
-Adminer: `https://adminer.fastapi-project.example.com`
-
-### Staging
-
-Frontend: `https://dashboard.staging.fastapi-project.example.com`
-
-Backend API docs: `https://api.staging.fastapi-project.example.com/docs`
-
-Backend API base URL: `https://api.staging.fastapi-project.example.com`
-
-Adminer: `https://adminer.staging.fastapi-project.example.com`
+Este proyecto **no** despliega Adminer ni Mailcatcher con el `compose.yml` de aplicación. El frontend se construye con `VITE_API_URL` apuntando al API HTTPS del mismo dominio base.

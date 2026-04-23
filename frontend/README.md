@@ -1,121 +1,174 @@
-# Real State — Frontend
+# Frontend — Real State
 
-The frontend is built with [Vite](https://vitejs.dev/), [React](https://reactjs.org/), [TypeScript](https://www.typescriptlang.org/), [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router) and [Tailwind CSS](https://tailwindcss.com/).
+Interfaz web del proyecto **Real State**: proyectos inmobiliarios, pagos/gastos, panel y flujos de autenticación contra la API FastAPI.
 
-## Requirements
+## Stack
 
-- [Bun](https://bun.sh/) (recommended) or [Node.js](https://nodejs.org/)
+- [Vite](https://vitejs.dev/) 7
+- [React](https://react.dev/) 19 y [TypeScript](https://www.typescriptlang.org/)
+- [TanStack Router](https://tanstack.com/router) (rutas en `src/routes/`, árbol generado)
+- [TanStack Query](https://tanstack.com/query) para datos del servidor
+- [TanStack Table](https://tanstack.com/table) en tablas de listados
+- [Tailwind CSS](https://tailwindcss.com/) 4 (`@tailwindcss/vite`)
+- [Radix UI](https://www.radix-ui.com/), [react-hook-form](https://react-hook-form.com/) y [Zod](https://zod.dev/)
+- Cliente API generado con [@hey-api/openapi-ts](https://heyapi.dev/) (Axios) en `src/client/`
+- [Biome](https://biomejs.dev/) para lint/formato del frontend
+- [Playwright](https://playwright.dev/) para pruebas E2E
 
-## Quick Start
+## Requisitos
+
+- [Bun](https://bun.sh/) (recomendado; el monorepo en la raíz usa workspaces de Bun).
+
+## Instalación y desarrollo
+
+Desde la **raíz del repositorio** (instala el workspace que incluye `frontend/`):
 
 ```bash
 bun install
 bun run dev
 ```
 
-* Then open your browser at http://localhost:5173/.
+Equivale a `bun run --filter frontend dev`. La app queda en [http://localhost:5173](http://localhost:5173).
 
-Notice that this live server is not running inside Docker, it's for local development, and that is the recommended workflow. Once you are happy with your frontend, you can build the frontend Docker image and start it, to test it in a production-like environment. But building the image at every change will not be as productive as running the local development server with live reload.
+También puedes trabajar solo dentro de `frontend/`:
 
-Check the file `package.json` to see other available options.
+```bash
+cd frontend
+bun install
+bun run dev
+```
 
-### Removing the frontend
+En desarrollo, la API debe estar disponible en la misma URL que `VITE_API_URL` (por defecto `http://localhost:8000`). Opciones: [Docker Compose](../README.md) o backend local (ver [backend/README.md](../backend/README.md)).
 
-If you are developing an API-only app and want to remove the frontend, you can do it easily:
+Con Docker, `compose.override.yml` construye el frontend con `VITE_API_URL=http://localhost:8000` para que el navegador hable con el backend expuesto en el host.
 
-* Remove the `./frontend` directory.
+## Variables de entorno
 
-* In the `compose.yml` file, remove the whole service / section `frontend`.
+| Variable | Descripción |
+|----------|-------------|
+| `VITE_API_URL` | URL base de la API (sin barra final). Se usa en `src/main.tsx` para `OpenAPI.BASE`. |
 
-* In the `compose.override.yml` file, remove the whole service / section `frontend` and `playwright`.
+El archivo de ejemplo local es `frontend/.env` (p. ej. `VITE_API_URL=http://localhost:8000`). Para apuntar a otro entorno:
 
-Done, you have a frontend-less (api-only) app. 🤓
+```env
+VITE_API_URL=https://api.tu-dominio.example.com
+```
 
----
+Tras cambiar variables que empiezan por `VITE_`, reinicia Vite.
 
-If you want, you can also remove the `FRONTEND` environment variables from:
+## Scripts (`package.json`)
 
-* `.env`
-* `./scripts/*.sh`
+| Comando | Acción |
+|---------|--------|
+| `bun run dev` | Servidor de desarrollo Vite (puerto 5173). |
+| `bun run build` | `tsc` (tsconfig de build) + `vite build`. |
+| `bun run preview` | Sirve el build (Vite preview). |
+| `bun run lint` | Biome check con escritura (`--write`). |
+| `bun run generate-client` | Regenera `src/client/` desde `openapi.json` (ver abajo). |
+| `bun run test` | Playwright (`bunx playwright test`). |
+| `bun run test:ui` | Playwright en modo UI. |
 
-But it would be only to clean them up, leaving them won't really have any effect either way.
+Desde la raíz del repo, `bun run lint`, `bun run test` y `bun run test:ui` delegan en el paquete `frontend`.
 
-## Generate Client
+## Estructura del código
 
-### Automatically
+| Ruta | Contenido |
+|------|-----------|
+| `src/main.tsx` | Entrada React, QueryClient, tema, `OpenAPI.BASE` desde `VITE_API_URL`. |
+| `src/routes/` | Rutas y páginas (TanStack Router: login, proyectos, pagos, ajustes, admin, etc.). |
+| `src/routeTree.gen.ts` | Generado por el plugin del router (no editar a mano). |
+| `src/components/` | UI compuesta: `Projects`, `Items`, `ProjectPayments`, `Admin`, `Sidebar`, `ui/` (primitivos estilo shadcn). |
+| `src/hooks/` | Hooks (`useAuth`, toasts, etc.). |
+| `src/lib/` | Utilidades compartidas (p. ej. `cn` para clases). |
+| `src/client/` | Cliente OpenAPI generado; **no editar a mano** salvo regeneración. |
+| `src/assets/` | Recursos estáticos. |
+| `tests/` | E2E Playwright y utilidades. |
+| `openapi.json` | Esquema OpenAPI usado por `openapi-ts.config.ts`. |
+| `openapi-ts.config.ts` | Configuración de `@hey-api/openapi-ts` (salida en `src/client`). |
+| `playwright.config.ts` | Proyecto Chromium, setup de auth, `webServer: bun run dev`. |
 
-* Activate the backend virtual environment.
-* From the top level project directory, run the script:
+Alias de importación: `@/` → `src/` (ver `vite.config.ts`).
+
+## Regenerar el cliente API
+
+Cuando cambie el contrato OpenAPI del backend, actualiza el cliente TypeScript.
+
+### Recomendado (desde la raíz del repo)
+
+No hace falta tener el servidor levantado: el script exporta el esquema desde la app FastAPI en Python y luego genera el cliente.
 
 ```bash
 bash ./scripts/generate-client.sh
 ```
 
-* Commit the changes.
+Esto escribe `frontend/openapi.json`, ejecuta `bun run --filter frontend generate-client` y `bun run lint`. Haz commit de los cambios en `frontend/openapi.json` y `frontend/src/client/`.
 
-### Manually
+Requisitos: `uv` en PATH y entorno backend resoluble (el script entra en `backend/` y usa `uv run python`).
 
-* Start the Docker Compose stack.
+### Manual
 
-* Download the OpenAPI JSON file from `http://localhost/api/v1/openapi.json` and copy it to a new file `openapi.json` at the root of the `frontend` directory.
+1. Obtén el JSON OpenAPI (con el backend en marcha):
 
-* To generate the frontend client, run:
+   - Local típico: [http://localhost:8000/api/v1/openapi.json](http://localhost:8000/api/v1/openapi.json)
 
-```bash
-bun run generate-client
-```
+   ```bash
+   curl -s http://localhost:8000/api/v1/openapi.json -o frontend/openapi.json
+   ```
 
-* Commit the changes.
+2. Desde `frontend/`:
 
-Notice that everytime the backend changes (changing the OpenAPI schema), you should follow these steps again to update the frontend client.
+   ```bash
+   bun run generate-client
+   ```
 
-## Using a Remote API
+3. Revisa el diff y commitea.
 
-If you want to use a remote API, you can set the environment variable `VITE_API_URL` to the URL of the remote API. For example, you can set it in the `frontend/.env` file:
+## Pruebas E2E (Playwright)
 
-```env
-VITE_API_URL=https://api.my-domain.example.com
-```
+Los tests asumen **base URL** `http://localhost:5173` y llamadas a la API en `VITE_API_URL` (p. ej. `http://localhost:8000`). El `playwright.config.ts` arranca `bun run dev` como `webServer` salvo en CI (`reuseExistingServer` en local si ya hay un dev server).
 
-Then, when you run the frontend, it will use that URL as the base URL for the API.
+Antes de ejecutar, asegúrate de que el **backend** responde (Docker o `fastapi dev`).
 
-## Code Structure
-
-The frontend code is structured as follows:
-
-* `frontend/src` - The main frontend code.
-* `frontend/src/assets` - Static assets.
-* `frontend/src/client` - The generated OpenAPI client.
-* `frontend/src/components` -  The different components of the frontend.
-* `frontend/src/hooks` - Custom hooks.
-* `frontend/src/routes` - The different routes of the frontend which include the pages.
-
-## End-to-End Testing with Playwright
-
-The frontend includes initial end-to-end tests using Playwright. To run the tests, you need to have the Docker Compose stack running. Start the stack with the following command:
+Desde la raíz:
 
 ```bash
-docker compose up -d --wait backend
+bun run test
 ```
 
-Then, you can run the tests with the following command:
+Modo interactivo:
 
 ```bash
-bunx playwright test
+bun run test:ui
 ```
 
-You can also run your tests in UI mode to see the browser and interact with it running:
+En CI suele definirse `CI=true` (reintentos, reporter distinto, etc.). El servicio opcional `playwright` en Compose expone reportes HTML en el puerto **9323** (ver [README principal](../README.md)).
+
+Más detalle: [documentación de Playwright](https://playwright.dev/docs/intro).
+
+## Build de producción
 
 ```bash
-bunx playwright test --ui
+cd frontend
+bun run build
 ```
 
-To stop and remove the Docker Compose stack and clean the data created in tests, use the following command:
+La salida queda en `frontend/dist/`. En imagen Docker, `VITE_API_URL` se inyecta en **build time** como `ARG` (ver `frontend/Dockerfile`).
+
+## Calidad de código
 
 ```bash
-docker compose down -v
+cd frontend
+bun run lint
 ```
 
-To update the tests, navigate to the tests directory and modify the existing test files or add new ones as needed.
+Reglas y formato unificados con Biome (también puede integrarse con hooks del repo; ver [development.md](../development.md)).
 
-For more information on writing and running Playwright tests, refer to the official [Playwright documentation](https://playwright.dev/docs/intro).
+## Documentación relacionada
+
+- [README principal](../README.md) — arranque con Docker, URLs y flujo híbrido.
+- [Backend](../backend/README.md) — API, SQLite, regeneración del esquema.
+- [Desarrollo](../development.md) — stack local y herramientas del monorepo.
+
+## Quitar solo el frontend (API única)
+
+Si el despliegue no necesita SPA: elimina el directorio `frontend/`, el servicio `frontend` (y el de `playwright` si aplica) en `compose.yml` y `compose.override.yml`, y limpia variables `FRONTEND_*` / scripts que ya no uses.

@@ -1,227 +1,169 @@
-# FastAPI Project - Development
+# Desarrollo — Real State
+
+Guía para trabajar en local con el monorepo (FastAPI + React/Vite), Docker Compose y herramientas de calidad. Complementa el [README principal](./README.md), [backend](./backend/README.md) y [frontend](./frontend/README.md).
 
 ## Docker Compose
 
-* Start the local stack with Docker Compose:
+### Arrancar el stack
 
 ```bash
 docker compose watch
 ```
 
-* Alternatively, use Make:
+Equivale a `make up` (ver [Makefile](./Makefile)). Para levantar en segundo plano sin watch:
 
 ```bash
-make up
+make up-d
 ```
 
-* Now you can open your browser and interact with these URLs:
+La primera ejecución puede tardar (build de imágenes, `prestart` del backend, creación de SQLite en volumen). Revisa los logs si algo falla.
 
-Frontend, built with Docker, with routes handled based on the path: <http://localhost:5173>
+### URLs locales (desarrollo)
 
-Backend, JSON based web API based on OpenAPI: <http://localhost:8000>
+| Servicio | URL |
+|----------|-----|
+| Frontend | [http://localhost:5173](http://localhost:5173) |
+| Backend API | [http://localhost:8000](http://localhost:8000) |
+| Swagger UI | [http://localhost:8000/docs](http://localhost:8000/docs) |
+| ReDoc | [http://localhost:8000/redoc](http://localhost:8000/redoc) |
+| Traefik (dashboard del proxy local) | [http://localhost:8091](http://localhost:8091) |
+| Reportes HTML de Playwright (si usas el servicio) | [http://localhost:9323](http://localhost:9323) |
 
-Automatic interactive documentation with Swagger UI (from the OpenAPI backend): <http://localhost:8000/docs>
+Este stack **no** incluye Adminer ni Mailcatcher. La base es **SQLite** en volumen Docker (`app-sqlite-data`); para inspeccionar datos puedes usar herramientas externas sobre el archivo `app.db` o ejecutar utilidades en el contenedor. El correo depende de la configuración SMTP en `.env` (ver [backend](./backend/README.md)).
 
-Adminer, database web administration: <http://localhost:8080>
+### Logs
 
-Traefik UI, to see how the routes are being handled by the proxy: <http://localhost:8090>
-
-**Note**: The first time you start your stack, it might take a minute for it to be ready. While the backend waits for the database to be ready and configures everything. You can check the logs to monitor it.
-
-To check the logs, run (in another terminal):
+Todos los servicios:
 
 ```bash
-docker compose logs
+docker compose logs -f
 ```
 
-To check the logs of a specific service, add the name of the service, e.g.:
+Un servicio concreto (por ejemplo backend o el proxy Traefik):
 
 ```bash
-docker compose logs backend
+docker compose logs -f backend
+docker compose logs -f proxy
 ```
 
-## Mailcatcher
+## Makefile (atajos)
 
-Mailcatcher is a simple SMTP server that catches all emails sent by the backend during local development. Instead of sending real emails, they are captured and displayed in a web interface.
+Desde la raíz del repositorio:
 
-This is useful for:
+| Objetivo | Descripción |
+|----------|-------------|
+| `make up` | `docker compose watch` |
+| `make up-d` | Stack en segundo plano con build |
+| `make down` | Baja el stack y limpia huérfanos |
+| `make restart` | `down` + `up-d` |
+| `make logs` / `make logs-backend` | Logs en seguimiento |
+| `make backend-shell` | Shell dentro del contenedor `backend` |
+| `make backend-test` | Pytest dentro del backend |
+| `make backend-prestart` | Ejecuta `prestart` manualmente |
+| `make clean` | Baja stack y **elimina volúmenes** (pierde datos locales de DB) |
 
-* Testing email functionality during development
-* Verifying email content and formatting
-* Debugging email-related functionality without sending real emails
+## Desarrollo híbrido (Docker + proceso local)
 
-The backend is automatically configured to use Mailcatcher when running with Docker Compose locally (SMTP on port 1025). All captured emails can be viewed at <http://localhost:1080>.
+Los puertos del `compose.override.yml` coinciden con los del desarrollo típico (`8000`, `5173`), así puedes parar un servicio en Docker y levantarlo en la máquina host.
 
-## Local Development
-
-The Docker Compose files are configured so that each of the services is available in a different port in `localhost`.
-
-For the backend and frontend, they use the same port that would be used by their local development server, so, the backend is at `http://localhost:8000` and the frontend at `http://localhost:5173`.
-
-This way, you could turn off a Docker Compose service and start its local development service, and everything would keep working, because it all uses the same ports.
-
-For example, you can stop that `frontend` service in the Docker Compose, in another terminal, run:
+**Frontend** (el contenedor sirve la build en el puerto publicado como 5173):
 
 ```bash
 docker compose stop frontend
-```
-
-And then start the local frontend development server:
-
-```bash
 bun run dev
 ```
 
-Or you could stop the `backend` Docker Compose service:
+**Backend**:
 
 ```bash
 docker compose stop backend
-```
-
-And then you can run the local development server for the backend:
-
-```bash
 cd backend
+uv sync
+source .venv/bin/activate
 fastapi dev app/main.py
 ```
 
-## Docker Compose in `localhost.tiangolo.com`
+Asegúrate de que `DATABASE_URL` en `.env` sea coherente (por ejemplo SQLite local vs la ruta dentro de Docker).
 
-When you start the Docker Compose stack, it uses `localhost` by default, with different ports for each service (backend, frontend, adminer, etc).
+## Subdominios con `localhost.tiangolo.com`
 
-When you deploy it to production (or staging), it will deploy each service in a different subdomain, like `api.example.com` for the backend and `dashboard.example.com` for the frontend.
-
-In the guide about [deployment](deployment.md) you can read about Traefik, the configured proxy. That's the component in charge of transmitting traffic to each service based on the subdomain.
-
-If you want to test that it's all working locally, you can edit the local `.env` file, and change:
+En producción el tráfico suele ir por subdominios (`api.…`, `dashboard.…`). Para probar algo parecido en local, en `.env`:
 
 ```dotenv
 DOMAIN=localhost.tiangolo.com
 ```
 
-That will be used by the Docker Compose files to configure the base domain for the services.
+Vuelve a levantar el stack (`docker compose watch`). Traefik (servicio `proxy` en desarrollo) enruta entre otros:
 
-Traefik will use this to transmit traffic at `api.localhost.tiangolo.com` to the backend, and traffic at `dashboard.localhost.tiangolo.com` to the frontend.
+- Backend: `http://api.localhost.tiangolo.com`
+- Frontend: `http://dashboard.localhost.tiangolo.com`
 
-The domain `localhost.tiangolo.com` is a special domain that is configured (with all its subdomains) to point to `127.0.0.1`. This way you can use that for your local development.
+El dominio `localhost.tiangolo.com` resuelve a `127.0.0.1`. El dashboard de Traefik en tu máquina sigue siendo accesible por el puerto mapeado (**8091**), no hace falta el subdominio `traefik` para el modo desarrollo actual.
 
-After you update it, run again:
+En despliegues reales el proxy principal suele estar fuera de estos archivos; detalles en [deployment.md](./deployment.md) y `compose.traefik.yml`.
 
-```bash
-docker compose watch
-```
+## Archivos Compose y variables
 
-When deploying, for example in production, the main Traefik is configured outside of the Docker Compose files. For local development, there's an included Traefik in `compose.override.yml`, just to let you test that the domains work as expected, for example with `api.localhost.tiangolo.com` and `dashboard.localhost.tiangolo.com`.
+- **`compose.yml`**: definición base (backend, frontend, prestart, red `traefik-public`, volumen SQLite).
+- **`compose.override.yml`**: solo desarrollo (puertos publicados, `fastapi run --reload`, sync de código, proxy Traefik, Playwright). Docker Compose lo fusiona automáticamente.
+- **`compose.traefik.yml`**: orientado a escenarios con Traefik dedicado (ver despliegue).
 
-## Docker Compose files and env vars
+Las variables se inyectan desde **`.env`** en la raíz. Tras cambiar valores relevantes, reinicia el stack.
 
-There is a main `compose.yml` file with all the configurations that apply to the whole stack, it is used automatically by `docker compose`.
+## Archivo `.env`
 
-And there's also a `compose.override.yml` with overrides for development, for example to mount the source code as a volume. It is used automatically by `docker compose` to apply overrides on top of `compose.yml`.
+Concentra secretos, `DOMAIN`, URLs de CORS, usuario inicial, SMTP, etc. Si el repo es público, no subas `.env` al control de versiones y replica las variables en CI/CD o en un gestor de secretos.
 
-These Docker Compose files use the `.env` file containing configurations to be injected as environment variables in the containers.
+## Hooks y calidad de código
 
-They also use some additional configurations taken from environment variables set in the scripts before calling the `docker compose` command.
+El proyecto usa **[prek](https://prek.j178.dev/)** (flujo compatible con hooks tipo pre-commit) para formatear y validar antes de commitear. La configuración de hooks está en [`.pre-commit-config.yaml`](./.pre-commit-config.yaml).
 
-After changing variables, make sure you restart the stack:
+### Instalar el hook en el repositorio
 
-```bash
-docker compose watch
-```
-
-## The .env file
-
-The `.env` file is the one that contains all your configurations, generated keys and passwords, etc.
-
-Depending on your workflow, you could want to exclude it from Git, for example if your project is public. In that case, you would have to make sure to set up a way for your CI tools to obtain it while building or deploying your project.
-
-One way to do it could be to add each environment variable to your CI/CD system, and updating the `compose.yml` file to read that specific env var instead of reading the `.env` file.
-
-## Pre-commits and code linting
-
-we are using a tool called [prek](https://prek.j178.dev/) (modern alternative to [Pre-commit](https://pre-commit.com/)) for code linting and formatting.
-
-When you install it, it runs right before making a commit in git. This way it ensures that the code is consistent and formatted even before it is committed.
-
-You can find a file `.pre-commit-config.yaml` with configurations at the root of the project.
-
-#### Install prek to run automatically
-
-`prek` is already part of the dependencies of the project.
-
-After having the `prek` tool installed and available, you need to "install" it in the local repository, so that it runs automatically before each commit.
-
-Using `uv`, you could do it with (make sure you are inside `backend` folder):
+Desde el directorio `backend/` (donde está el entorno `uv` del proyecto):
 
 ```bash
-❯ uv run prek install -f
-prek installed at `../.git/hooks/pre-commit`
+uv run prek install -f
 ```
 
-The `-f` flag forces the installation, in case there was already a `pre-commit` hook previously installed.
+El flag `-f` fuerza la instalación si ya existía otro hook. Tras esto, `git commit` ejecutará las comprobaciones; si corrigen archivos, vuelve a hacer `git add` y commit.
 
-Now whenever you try to commit, e.g. with:
+### Ejecutar prek a mano
 
 ```bash
-git commit
+cd backend
+uv run prek run --all-files
 ```
 
-...prek will run and check and format the code you are about to commit, and will ask you to add that code (stage it) with git again before committing.
+En CI se usa un flujo similar (ver [.github/workflows/pre-commit.yml](.github/workflows/pre-commit.yml)).
 
-Then you can `git add` the modified/fixed files again and now you can commit.
+**Lint por parte del repo:**
 
-#### Running prek hooks manually
+- Frontend: desde la raíz, `bun run lint` (Biome).
+- Backend: scripts en `backend/scripts/` o lo que ejecute prek (Ruff, etc.).
 
-you can also run `prek` manually on all the files, you can do it using `uv` with:
+## Pruebas rápidas
 
-```bash
-❯ uv run prek run --all-files
-check for added large files..............................................Passed
-check toml...............................................................Passed
-check yaml...............................................................Passed
-fix end of files.........................................................Passed
-trim trailing whitespace.................................................Passed
-ruff.....................................................................Passed
-ruff-format..............................................................Passed
-biome check..............................................................Passed
-```
+- **Backend**: desde `backend/`, `bash ./scripts/test.sh`, o `make backend-test` con el stack arriba.
+- **Frontend E2E**: desde la raíz, `bun run test` o `bun run test:ui` (requiere backend accesible según `VITE_API_URL`; ver [frontend](./frontend/README.md)).
 
-## URLs
+## Referencia de URLs
 
-The production or staging URLs would use these same paths, but with your own domain.
+### Solo `localhost`
 
-### Development URLs
+- Frontend: [http://localhost:5173](http://localhost:5173)
+- Backend: [http://localhost:8000](http://localhost:8000)
+- Swagger: [http://localhost:8000/docs](http://localhost:8000/docs)
+- ReDoc: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+- Traefik (dev): [http://localhost:8091](http://localhost:8091)
+- Playwright (reportes): [http://localhost:9323](http://localhost:9323)
 
-Development URLs, for local development.
+### Con `DOMAIN=localhost.tiangolo.com`
 
-Frontend: <http://localhost:5173>
+- Frontend: [http://dashboard.localhost.tiangolo.com](http://dashboard.localhost.tiangolo.com)
+- Backend: [http://api.localhost.tiangolo.com](http://api.localhost.tiangolo.com)
+- Swagger: [http://api.localhost.tiangolo.com/docs](http://api.localhost.tiangolo.com/docs)
+- ReDoc: [http://api.localhost.tiangolo.com/redoc](http://api.localhost.tiangolo.com/redoc)
+- Traefik dashboard local: [http://localhost:8091](http://localhost:8091) (puerto publicado del servicio `proxy`)
 
-Backend: <http://localhost:8000>
-
-Automatic Interactive Docs (Swagger UI): <http://localhost:8000/docs>
-
-Automatic Alternative Docs (ReDoc): <http://localhost:8000/redoc>
-
-Adminer: <http://localhost:8080>
-
-Traefik UI: <http://localhost:8090>
-
-MailCatcher: <http://localhost:1080>
-
-### Development URLs with `localhost.tiangolo.com` Configured
-
-Development URLs, for local development.
-
-Frontend: <http://dashboard.localhost.tiangolo.com>
-
-Backend: <http://api.localhost.tiangolo.com>
-
-Automatic Interactive Docs (Swagger UI): <http://api.localhost.tiangolo.com/docs>
-
-Automatic Alternative Docs (ReDoc): <http://api.localhost.tiangolo.com/redoc>
-
-Adminer: <http://localhost.tiangolo.com:8080>
-
-Traefik UI: <http://localhost.tiangolo.com:8090>
-
-MailCatcher: <http://localhost.tiangolo.com:1080>
+En staging/producción las rutas serán las de tu dominio real; la estructura de paths de la API se mantiene.
